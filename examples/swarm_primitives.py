@@ -257,7 +257,9 @@ def verify_scene(client, scene):
                 item['text'] if item['kind']=='text' else None for item in scene['items']}
     gradients = {'SCI_PATH_' + item['id']: item['gradient'] for item in scene['items'] if 'gradient' in item}
     arrows = {item['id']: prepare_arrow(item) for item in scene['items'] if item['kind']=='arrow'}
-    script = '''(function(expected,gradients,arrows){
+    basic_shapes = {'SCI_PATH_' + item['id']: 8 if item.get('radius') and item['kind']=='rect' else 4
+                    for item in scene['items'] if item['kind'] in ('rect','ellipse')}
+    script = '''(function(expected,gradients,arrows,basicShapes){
         NATIVE_TEXT
         var doc=app.activeDocument, seen={}, leaves=0, heads={}, nativeCount=0, geometryCount=0;
         if(doc.rasterItems.length || doc.placedItems.length) throw new Error('Raster output');
@@ -292,6 +294,9 @@ def verify_scene(client, scene):
             if(!expected.hasOwnProperty(item.name) || seen[item.name]) throw new Error('Unexpected primitive');
             if(expected[item.name]!==null) verifyNativeTextFrame(item,expected[item.name]);
             else if(item.typename!=='PathItem') throw Error('Expected a native path: '+item.name);
+            if(basicShapes.hasOwnProperty(item.name) &&
+               (!item.editable || !item.closed || item.clipping || item.pathPoints.length!==basicShapes[item.name]))
+                throw Error('Incomplete basic shape: '+item.name);
             if(gradients.hasOwnProperty(item.name)){
                 var spec=gradients[item.name], paint=item.fillColor, stops=spec.stops;
                 if(paint.typename!=='GradientColor' || paint.gradient.gradientStops.length!==stops.length)
@@ -312,12 +317,12 @@ def verify_scene(client, scene):
         var count=0; for(var name in expected){if(expected.hasOwnProperty(name)) count++;}
         if(count!==leaves) throw new Error('Missing primitive');
         return 'verified|'+leaves+'|'+nativeCount+'|'+geometryCount+'|'+doc.pathItems.length;
-    })'''.replace('NATIVE_TEXT',NATIVE_TEXT) + '(' + ','.join(map(jsx_literal, (expected,gradients,arrows))) + ');'
+    })'''.replace('NATIVE_TEXT',NATIVE_TEXT) + '(' + ','.join(map(jsx_literal, (expected,gradients,arrows,basic_shapes))) + ');'
     result = client.execute_jsx(script).split('|')
     if result[:2] != ['verified',str(len(scene['items']))]:
         raise RuntimeError(result)
 
-    if scene.get('occlusions') or arrows or any(item.get('handles') for item in scene['items']):
+    if scene.get('occlusions') or arrows or any(item['kind']=='path' for item in scene['items']):
         objects = []
         for item in scene['items']:
             prefix = 'SCI_TEXT_' if item['kind']=='text' else 'SCI_PATH_'
@@ -329,7 +334,8 @@ def verify_scene(client, scene):
         check = verifier+'('+jsx_literal(relations)+','+jsx_literal(objects)+');'
         if client.execute_jsx(check) != 'verified|'+str(len(relations)):
             raise RuntimeError('Native occlusion inspection failed')
-    return dict(native_arrows=int(result[2]), geometric_arrows=int(result[3]), path_items=int(result[4]))
+    return dict(native_arrows=int(result[2]), geometric_arrows=int(result[3]), path_items=int(result[4]),
+                verified_basic_shapes=len(basic_shapes))
 
 
 def write_commands(scene, path, agents, duration):

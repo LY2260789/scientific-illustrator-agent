@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src'))
 from illustrator.com_client import jsx_literal
 from illustrator.guarded_client import GuardedIllustratorClient as IllustratorClient
+from layout.svg_geometry import OUTLINE, refine_svg_geometry
 from svg_label_blocks import combine_prepared_labels, mark_svg_label_blocks
 
 SPEEDS = {'fast': 0, 'normal': 80, 'slow': 300}
@@ -62,11 +63,14 @@ def prepare_svg(source: Path, target: Path) -> int:
             for ref in re.findall(r'url\((.*?)\)',value,re.I):
                 if not ref.strip(' \"\'').startswith('#'):
                     raise ValueError('External paint resources are not supported')
+    geometry = refine_svg_geometry(root)
     count = 0
     for pos,child in enumerate(list(root)):
         if child.tag.split('}')[-1] in ('defs','title','desc','metadata'):
             continue
         unit = ET.Element(ns+'g', {'id': f'SCIUNIT{count:05d}'})
+        if OUTLINE in child.attrib:
+            geometry['outlines'][child.get('id')]['unit'] = unit.get('id')
         root.remove(child)
         unit.append(child)
         root.insert(pos,unit)
@@ -76,7 +80,38 @@ def prepare_svg(source: Path, target: Path) -> int:
     mark_svg_label_blocks(root)
     ET.register_namespace('',ns[1:-1])
     ET.ElementTree(root).write(target,encoding='utf-8',xml_declaration=True)
+    if geometry is not None:
+        target.with_suffix('.geometry.json').write_text(json.dumps(geometry, indent=2), encoding='utf-8')
     return count
+
+
+def verify_svg_geometry(client, prepared):
+    """Inspect the declared outlines in the actual Illustrator destination."""
+    audit = prepared.with_suffix('.geometry.json')
+    if not audit.is_file():
+        return {}
+    geometry = json.loads(audit.read_text(encoding='utf-8'))
+    script = '''(function(outlines){
+        var doc=app.activeDocument, count=0;
+        for(var id in outlines){
+            if(!outlines.hasOwnProperty(id))continue;
+            var spec=outlines[id], unit=doc.groupItems.getByName(spec.unit);
+            if(unit.pageItems.length!==1 || unit.pathItems.length!==1 || unit.compoundPathItems.length)
+                throw Error('Fragmented or expanded semantic outline: '+id);
+            var path=unit.pathItems[0];
+            if(path.parent!==unit || !path.editable || path.hidden || path.locked || path.clipping ||
+               path.closed!==spec.closed || path.pathPoints.length!==spec.anchors ||
+               path.filled!==spec.filled || path.stroked!==spec.stroked)
+                throw Error('Native outline topology or appearance differs: '+id);
+            count++;
+        }
+        return 'outlines|'+count;
+    })(OUTLINES);'''.replace('OUTLINES', jsx_literal(geometry['outlines']))
+    if client.execute_jsx(script) != f"outlines|{len(geometry['outlines'])}":
+        raise RuntimeError('Native outline verification failed')
+    return dict(verified_svg_outlines=len(geometry['outlines']),
+                removed_trace_paths=len(geometry['removed']), retained_marked_traces=len(geometry['retained']),
+                trace_candidates=len(geometry['candidates']))
 
 
 def export_png(client: IllustratorClient, path: Path) -> None:
@@ -200,6 +235,7 @@ def main() -> int:
             actual_duration=time.perf_counter()-started
             if paths != int(expected_paths) or texts != int(expected_text):
                 raise RuntimeError('Final source/output object counts differ')
+            geometry = verify_svg_geometry(client, prepared)
             client.save_document(directory/'progressive.ai')
             export_png(client,directory/'final.png')
         finally:
@@ -210,7 +246,7 @@ def main() -> int:
     if capture: make_gif(frames,directory/'build.gif',args.frame_ms)
     report=dict(source=str(args.source_svg),groups=units,paths=paths,texts=texts,
                 delay_ms=0 if instant or args.duration else delay,batch_size=size,frames=len(frames),steps=steps,
-                mode=args.mode,target_seconds=args.duration,actual_construction_seconds=actual_duration)
+                mode=args.mode,target_seconds=args.duration,actual_construction_seconds=actual_duration,**geometry)
     (directory/'process.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
     print(f'Saved: {directory}',flush=True)
     return 0

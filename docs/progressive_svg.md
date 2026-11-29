@@ -64,4 +64,6 @@ Top-level SVG elements define drawing units. A compound path may contain thousan
 
 The supported input subset includes vector shapes, groups, text, gradients, clipping and local references. Scripts, external resources, images, CSS, filters and DTDs are rejected. A PNG/JPEG first needs a separate vector reconstruction; this command does not trace bitmaps.
 
+For hybrid vector/traced figures, [mark complete outlines and confirmed trace fragments](semantic_geometry.md). Progressive and multi-cursor SVG construction share this preflight. `prepared.geometry.json` records removals and items to review, and the desktop run verifies each declared outline in the destination.
+
 On failure, the new destination and partial output remain for inspection. The command does not overwrite existing work or retry partially completed copy operations.

@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src'))
 from illustrator.com_client import jsx_literal
 from illustrator.guarded_client import GuardedIllustratorClient as IllustratorClient
-from progressive_svg import export_png, prepare_svg
+from progressive_svg import export_png, prepare_svg, verify_svg_geometry
 from svg_label_blocks import combine_prepared_labels
 
 
@@ -252,6 +252,8 @@ def render(args, prepared, units, events, ready, cancel, result):
                     report.update(verify_scene(client, scene))
                     if scene.get('occlusions'):
                         report['verified_occlusions'] = len(scene['occlusions'])
+                else:
+                    report.update(verify_svg_geometry(document if reveal else client, prepared))
                 report['actual_construction_seconds'] = time.perf_counter() - started
                 report['batch_commit_seconds'] = batch_times
                 events.put({'type': 'saving'})
