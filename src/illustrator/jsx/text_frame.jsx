@@ -3,10 +3,13 @@ function nativeTextContents(value) {
     return String(value).replace(/\r\n|\n/g, "\r");
 }
 
-function createNativeTextFrame(parent, name, value) {
-    var frame=parent.textFrames.add();
+function createNativeTextFrame(doc, parent, name, value, position) {
+    var frame=doc.textFrames.pointText(position);
+    frame.move(parent,ElementPlacement.PLACEATBEGINNING);
     frame.name=name;
     frame.contents=nativeTextContents(value);
+    // Compose the new story before the range receives style writes.
+    app.redraw();
     return frame;
 }
 

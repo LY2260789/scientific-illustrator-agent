@@ -12,7 +12,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT/'src'), str(ROOT/'examples')]
 from illustrator.com_client import jsx_literal
 from illustrator.guarded_client import GuardedIllustratorClient
+from illustrator.jsx_builder import JSXBuilder
+from layout.base import compute_layout
 from layout.occlusion import compile_spatial
+from models.figure_spec import FigureSpec
 from progressive_svg import export_png
 from swarm_primitives import draw_primitive_wave, initialize_scene, verify_scene
 from test_solid_geometry import fixture
@@ -21,6 +24,38 @@ from test_solid_geometry import fixture
 @unittest.skipUnless(os.environ.get('ILLUSTRATOR_INTEGRATION') == '1',
                      'Requires an interactive Windows Illustrator session')
 class ProjectedArtworkIntegrationTests(unittest.TestCase):
+    def test_figure_spec_styles_are_retained_across_repeated_native_renders(self):
+        spec = FigureSpec.parse_file(ROOT/'examples/specs/pm25_workflow.json')
+        scene = compute_layout(spec)
+        script = JSXBuilder.render_scene(scene)
+        inspect = r"""(function(){
+            var doc=app.activeDocument;
+            var multiline=doc.textFrames.getByName('SCI_TEXT_data');
+            var single=doc.textFrames.getByName('SCI_TEXT_preprocess');
+            var title=doc.textFrames.getByName('SCI_TITLE_text');
+            if(doc.textFrames.length!==8 || multiline.paragraphs.length!==2 ||
+               multiline.contents!=='Air Quality Data\r+ Meteorological Data' ||
+               single.contents!=='Data Preprocessing')
+                throw Error('Unexpected label contents or frame count');
+            for(var i=0;i<doc.textFrames.length;i++){
+                var frame=doc.textFrames[i];
+                if(!frame.editable || frame.textRange.characterAttributes.textFont.name!=='ArialMT' ||
+                   frame.textRange.characterAttributes.size!==(frame.name===title.name?12:9))
+                    throw Error('Wrong text style: '+frame.name);
+            }
+            return 'verified|8';
+        })();"""
+        with GuardedIllustratorClient() as client:
+            for run in range(3):
+                with self.subTest(run=run):
+                    client.create_document(scene['width'], scene['height'])
+                    try:
+                        self.assertEqual(client.execute_jsx(script), 'OK|21|')
+                        self.assertEqual(client.execute_jsx(inspect), 'verified|8')
+                    finally:
+                        if client.available:
+                            client.execute_jsx("app.activeDocument.close(SaveOptions.DONOTSAVECHANGES); 'closed';")
+
     def test_native_faces_and_multiline_editing_after_reopen(self):
         scene = compile_spatial(fixture())
         work_dir = os.environ.get('PROJECTED_QA_DIR')

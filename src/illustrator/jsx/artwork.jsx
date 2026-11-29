@@ -53,10 +53,10 @@ function renderArtwork(scene) {
             }
             var item;
             if (o.kind === "text") {
-                item = createNativeTextFrame(parent,"SCI_TEXT_" + o.id,o.text);
+                item = createNativeTextFrame(doc,parent,"SCI_TEXT_" + o.id,o.text,xy([o.x,o.y]));
+                item.textRange.characterAttributes.size = o.size;
                 try { item.textRange.characterAttributes.textFont = app.textFonts.getByName(o.font); }
                 catch (fontError) { warnings.push("Font fallback: " + o.font); }
-                item.textRange.characterAttributes.size = o.size;
                 item.textRange.characterAttributes.fillColor = color(o.fill);
                 applyNativeParagraphLayout(item,o.leading,o.paragraph_align);
                 if (o.runs) {

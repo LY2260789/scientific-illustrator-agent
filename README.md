@@ -4,7 +4,7 @@
 
 Scientific Illustrator Agent connects AI agents to desktop Adobe Illustrator through Python, Windows COM and ExtendScript. An agent interprets a drawing request or reference image, creates a validated FigureSpec, and renders native vector objects with editable text.
 
-**Version 0.4.0.** The installable Windows CLI Skill supports editable 2D reconstruction, projected 3D solids, sequential construction and optional multi-cursor presentation. [Capability audit](docs/capability_audit.md) · [Research drawing library](docs/knowledge/README.md) · [Design architecture and roadmap](docs/design_architecture.md)
+**Version 0.4.0.** The installable Windows CLI Skill supports editable 2D reconstruction, projected 3D solids, sequential construction and optional multi-cursor presentation. [Release downloads](https://github.com/LY2260789/scientific-illustrator-agent/releases) · [Changelog](CHANGELOG.md) · [Capability audit](docs/capability_audit.md) · [Research drawing library](docs/knowledge/README.md) · [Design architecture and roadmap](docs/design_architecture.md)
 
 ## Capabilities
 
@@ -50,10 +50,12 @@ The intermediate specification keeps automatic workflow placement in the layout 
 
 ## Installation
 
-### Python engine
+### Windows source installation
+
+Download and extract the source ZIP from the release page, or clone the version tag. Use the entire source tree as the Skill directory.
 
 ```powershell
-git clone https://github.com/LY2260789/scientific-illustrator-agent.git
+git clone --branch v0.4.0 --depth 1 https://github.com/LY2260789/scientific-illustrator-agent.git
 cd scientific-illustrator-agent
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt

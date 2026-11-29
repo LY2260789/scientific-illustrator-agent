@@ -24,13 +24,13 @@ function renderScene(scene) {
         function point(p) { return [board[0] + p[0], board[1] - p[1]]; }
         function text(container, name, content, x, y, width, height, style) {
             checkpoint(name + ": create text frame");
-            var t = createNativeTextFrame(container,name,content);
+            var t = createNativeTextFrame(doc,container,name,content,point([x,y]));
             // Reacquire live host-object attributes after each mutation.
+            checkpoint(name + ": size");
+            t.textRange.characterAttributes.size = style.size;
             checkpoint(name + ": font");
             try { t.textRange.characterAttributes.textFont = app.textFonts.getByName(style.font); }
             catch (e) { warnings.push("Font unavailable: " + style.font + "; " + name); }
-            checkpoint(name + ": size");
-            t.textRange.characterAttributes.size = style.size;
             checkpoint(name + ": color");
             t.textRange.characterAttributes.fillColor = rgb(style.color);
             applyNativeParagraphLayout(t,style.leading,style.paragraph_align);
