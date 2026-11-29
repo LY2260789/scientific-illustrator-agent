@@ -53,12 +53,12 @@ function renderArtwork(scene) {
             }
             var item;
             if (o.kind === "text") {
-                item = parent.textFrames.add(); item.name = "SCI_TEXT_" + o.id;
-                item.contents = o.text.replace(/\n/g,"\r");
-                item.textRange.characterAttributes.size = o.size;
-                item.textRange.characterAttributes.fillColor = color(o.fill);
+                item = createNativeTextFrame(parent,"SCI_TEXT_" + o.id,o.text);
                 try { item.textRange.characterAttributes.textFont = app.textFonts.getByName(o.font); }
                 catch (fontError) { warnings.push("Font fallback: " + o.font); }
+                item.textRange.characterAttributes.size = o.size;
+                item.textRange.characterAttributes.fillColor = color(o.fill);
+                applyNativeParagraphLayout(item,o.leading,o.paragraph_align);
                 if (o.runs) {
                     for (var r = 0; r < o.runs.length; r++) {
                         var run = o.runs[r];
@@ -75,27 +75,42 @@ function renderArtwork(scene) {
                     warnings.push("Text box exceeded: " + o.id + " " + item.width.toFixed(1) + "x" + item.height.toFixed(1));
                 item.left = b[0] + o.x + (o.align === "left" ? 0 : (o.width - item.width) / 2);
                 item.top = b[1] - o.y - (o.height - item.height) / 2;
-                if (item.contents !== o.text.replace(/\n/g,"\r")) throw new Error("Text changed: " + o.id);
+                verifyNativeTextFrame(item,o.text);
                 textCount++;
             } else {
-                if (o.kind === "ellipse") item = parent.pathItems.ellipse(b[1]-o.y,b[0]+o.x,o.width,o.height);
-                else if (o.kind === "rect") {
-                    if (o.radius) item = parent.pathItems.roundedRectangle(b[1]-o.y,b[0]+o.x,o.width,o.height,o.radius,o.radius);
-                    else item = parent.pathItems.rectangle(b[1]-o.y,b[0]+o.x,o.width,o.height);
+                var prototype=null;
+                if (o.kind==='arrow' && scene.session_key && o.attempt_native)
+                    prototype=$.global[scene.session_key].arrowTemplates[nativeArrowKey(o)];
+                if (o.kind==='arrow' && !prototype) {
+                    if (o.arrow_backend==='native') throw Error('Native preset unavailable: '+nativeArrowKey(o));
+                    item=drawArrowGeometry(parent,o.id,o.geometry,xy,color(o.stroke),o.stroke_width,o.dash);
+                    if(o.attempt_native) warnings.push('Geometric triangle heads: '+o.id);
                 } else {
-                    if (o.kind === 'arrow') {
-                        item = $.global[scene.session_key].arrowTemplates[nativeArrowKey(o)].duplicate(parent, ElementPlacement.PLACEATBEGINNING);
-                        item.hidden = false;
-                    } else item = parent.pathItems.add();
-                    var points = [];
-                    for (var p = 0; p < o.points.length; p++) points.push(xy(o.points[p]));
-                    item.setEntirePath(points); item.closed = !!o.closed;
+                    if (o.kind === "ellipse") item = parent.pathItems.ellipse(b[1]-o.y,b[0]+o.x,o.width,o.height);
+                    else if (o.kind === "rect") {
+                        if (o.radius) item = parent.pathItems.roundedRectangle(b[1]-o.y,b[0]+o.x,o.width,o.height,o.radius,o.radius);
+                        else item = parent.pathItems.rectangle(b[1]-o.y,b[0]+o.x,o.width,o.height);
+                    } else {
+                        if (prototype) {
+                            item=prototype.duplicate(parent,ElementPlacement.PLACEATBEGINNING); item.hidden=false;
+                        } else item=parent.pathItems.add();
+                        var points = [];
+                        for (var p = 0; p < o.points.length; p++) points.push(xy(o.points[p]));
+                        item.setEntirePath(points); item.closed = !!o.closed;
+                        if (o.handles) {
+                            for (p=0;p<points.length;p++) {
+                                var knot=item.pathPoints[p], handles=o.handles[p];
+                                knot.leftDirection=xy(handles.left || o.points[p]);
+                                knot.rightDirection=xy(handles.right || o.points[p]);
+                            }
+                        }
+                    }
+                    item.name = "SCI_PATH_" + o.id;
+                    item.filled = !!o.fill; if (o.fill) item.fillColor = color(o.fill);
+                    if (o.gradient) { item.filled = true; gradientFill(o.gradient, o.id, item); }
+                    item.stroked = !!o.stroke; if (o.stroke) { item.strokeColor = color(o.stroke); item.strokeWidth = o.stroke_width; }
+                    if (o.dash) item.strokeDashes = o.dash;
                 }
-                item.name = "SCI_PATH_" + o.id;
-                item.filled = !!o.fill; if (o.fill) item.fillColor = color(o.fill);
-                if (o.gradient) { item.filled = true; gradientFill(o.gradient, o.id, item); }
-                item.stroked = !!o.stroke; if (o.stroke) { item.strokeColor = color(o.stroke); item.strokeWidth = o.stroke_width; }
-                if (o.dash) item.strokeDashes = o.dash;
             }
             if (o.opacity !== undefined) item.opacity = o.opacity;
             if (scene.element_delay_ms) { app.redraw(); $.sleep(scene.element_delay_ms); }

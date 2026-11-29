@@ -14,7 +14,9 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src'))
-from illustrator.com_client import IllustratorClient, jsx_literal
+from illustrator.com_client import jsx_literal
+from illustrator.guarded_client import GuardedIllustratorClient as IllustratorClient
+from svg_label_blocks import combine_prepared_labels, mark_svg_label_blocks
 
 SPEEDS = {'fast': 0, 'normal': 80, 'slow': 300}
 ALIASES = {'快速': 'fast', '快速生成': 'fast', '正常': 'normal', '正常演示': 'normal',
@@ -71,6 +73,7 @@ def prepare_svg(source: Path, target: Path) -> int:
         count += 1
     if not count:
         raise ValueError('SVG contains no graphical units')
+    mark_svg_label_blocks(root)
     ET.register_namespace('',ns[1:-1])
     ET.ElementTree(root).write(target,encoding='utf-8',xml_declaration=True)
     return count
@@ -147,9 +150,11 @@ def main() -> int:
             init='''(function(file,key) {
                 var source=app.open(new File(file)); $.global[key]=source;
                 if(source.rasterItems.length || source.placedItems.length) throw new Error('Raster input');
+                MERGE_LABELS
                 var b=source.artboards[0].artboardRect;
                 return [b[2]-b[0],b[1]-b[3],source.pathItems.length,source.textFrames.length].join('|');
             })(FILE,KEY);'''.replace('FILE',jsx_literal(prepared.as_posix())).replace('KEY',jsx_literal(key))
+            init=init.replace('MERGE_LABELS',combine_prepared_labels(prepared))
             source_open=True
             width,height,expected_paths,expected_text=map(float,client.execute_jsx(init,owned_document=False).split('|'))
             client.create_document(width,height)
@@ -198,7 +203,7 @@ def main() -> int:
             client.save_document(directory/'progressive.ai')
             export_png(client,directory/'final.png')
         finally:
-            if source_open:
+            if source_open and client.available:
                 cleanup='''(function(key){var doc=$.global[key];if(doc){doc.close(SaveOptions.DONOTSAVECHANGES);delete $.global[key];}return 'closed temporary source';})(KEY);'''.replace('KEY',jsx_literal(key))
                 # Only the source SVG document opened by this invocation is closed.
                 client.execute_jsx(cleanup,owned_document=False)

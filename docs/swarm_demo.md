@@ -57,28 +57,38 @@ python examples/swarm_draw.py --scene-json "D:/artwork/scene.json" --output-dir 
 
 输出中的 `commands.jsx` 可以通过 `Illustrator.Application.DoJavaScriptFile` 执行，在新文档中重建整幅图。Python 入口同时驱动桌面的光标动画。
 
-### 原生端点箭头
+### 箭头轮廓与原生描边样式
 
-把识别出的整支箭头写成 `kind: "arrow"`。一个绘图任务创建一条带原生箭头外观的开放路径，起终点箭头、比例和线宽均可在 Illustrator 的描边面板继续调整。
+每支箭头使用一个对象 ID。坐标单位为点，纵坐标向下。下面的曲线示例指定了控制柄、箭头深度和基线全宽。
 
 ```json
 {
   "id": "connector",
   "kind": "arrow",
   "layer": "Connections",
-  "group": null,
-  "points": [[10, 20], [100, 20]],
+  "points": [[10, 50], [105, 24]],
+  "handles": [{"right": [36, 84]}, {"left": [82, 24]}],
   "stroke": "#262B75",
   "stroke_width": 4,
-  "arrowheads": {"start": 0, "end": 7, "end_scale": 40, "align": 0}
+  "arrowheads": {"start": 0, "end": 7, "end_length": 16, "end_width": 12, "align": 0}
 }
 ```
 
-`start` 和 `end` 采用 Illustrator 箭头模板编号，支持 0–39，0 表示该端无箭头。`start_scale` 和 `end_scale` 为正数百分比，默认 100。`align` 为 0 时箭尖对齐路径端点，为 1 时箭尖伸出端点。SOC 案例使用实心三角模板 7，按参考图调整比例。
+- 实心三角箭头默认输出一个有填色、无描边的闭合 PathItem。曲线的两条边缘保留三次贝塞尔控制柄。可在直接选择工具中编辑任一锚点，修改原中心线与杆宽也可以从场景 JSON 重新生成。
+- `start`、`end` 中的 0 表示该端无箭头，7 表示实心三角形。每端支持 `*_scale` 百分比或以点为单位的 `*_length`、`*_width`。长度与宽度可单独覆盖默认尺寸。几何模式默认深度和全宽均为杆宽的 8 倍乘比例。短箭头按可用长度缩减头部，基线全宽至少为杆宽的 1.1 倍。
+- `align: 0` 将箭尖放在原端点，沿端点切线向后计算基线。`align: 1` 将基线放在原端点，箭尖向外延伸。双向箭头分别处理两端。虚线的几何形式是一组可编辑路径，带平端帽的箭杆止于基线。
+- `arrow_backend: "geometry"` 明确选择三角形轮廓。`"native"` 要求 Illustrator 描边面板的原生箭头，程序从随 Skill 分发的 AI 模板临时副本取得外观。模板收录终点 7、起点 0、对齐 0、起点比例 100 的八种终点比例：20、57、64.6、76、81.0667、81.4286、88.6667、91.2。76% 使用模板的 GraphicStyle.applyTo，其余比例复制具名原型。缺少指定样式时原生模式报错。
+- 默认的 `"auto"` 对实心三角箭头使用闭合轮廓。其他编号或虚线优先匹配模板，匹配失败时输出几何三角头并记录警告。描边预设编号的合法范围为 0–39。几何模式只绘制三角形。
+- 渲染前规划图层和组的堆叠，波次只决定对象何时出现。Python 桌面入口使用独立 COM 辅助进程，每次调用默认限时 60 秒。超时后停止该作业。单独在 Illustrator 内执行导出的 JSX 不包含外部看门狗。
 
-Illustrator 2022 的脚本 DOM 通过一次性的描边动作设置箭头模板。程序按样式预建原生路径，绘制时复制整条路径，再设置坐标、线宽和颜色，后续 COM 调用仍只发送元素编号。模板图层在导出前清理。
+普通 FigureSpec 使用相同的几何算法。其 `arrow_style.width`、`head_size`、可选的 `head_width` 分别表示杆宽、头深和基线全宽，单位均为点。
 
-模板名称随 Illustrator 界面语言变化，内置处理中、英、日文前缀。其他语言可在场景顶层设置 `arrowhead_prefix`，填写本机模板名称中数字前的完整前缀及空格。
+实机回归使用独立测试文档，检查六倍分辨率导出、重新打开后的锚点与方向柄，以及移去前景后的可见性。可在 Skill 根目录运行：
+
+```powershell
+$env:ILLUSTRATOR_INTEGRATION = '1'
+python -m unittest discover -s tests -v
+```
 
 ## 自定义图形和速度
 
@@ -87,6 +97,8 @@ python examples/swarm_draw.py --source-svg "D:/artwork/figure.svg" --output-dir 
 ```
 
 SVG 顶层图形和分组决定任务粒度。完整图形若只有一个顶层分组，只会有一个光标获得任务。准备展示素材时，把各区域的背景、线条、图标和完整文字块拆成合理的顶层单元，使任务数超过光标数。文字块中的多行仍保持在同一文本对象中。SVG 输入限制沿用 `progressive_svg.py`。
+
+`--reveal-svg` 为 SVG 预载模式。Illustrator 一次导入完整矢量稿，先隐藏绘图单元，再按空间波次显示。每波只切换可见性并刷新，保留 SVG 原有的组层级和遮挡顺序。适合对象多、跨文档复制导致光标停顿的演示。
 
 `--duration` 为各轮动画时长总和，实际过程还包含 COM 复制和刷新时间。导入、对齐和最终保存也需要额外时间。实际绘制时间写入 `process.json`。
 

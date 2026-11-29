@@ -7,14 +7,19 @@ import re
 from pathlib import Path
 
 from illustrator.com_client import jsx_literal
+from illustrator.jsx_builder import NATIVE_TEXT
+from layout.occlusion import compile_spatial
+from layout.arrow_geometry import artwork_arrow, split
 
 ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE = ROOT / 'src/illustrator/jsx/artwork.jsx'
 ARROW_TEMPLATE = ROOT / 'src/illustrator/jsx/native_arrows.jsx'
+ARROW_PATH = ROOT / 'src/illustrator/jsx/arrow_path.jsx'
 
 INITIALIZE = '''function initializeSwarm(scene,key){
     var doc=app.activeDocument, layers={}, groups={}, slots=[];
-    for(var i=0;i<scene.items.length;i++){
+    for(var order=0;order<scene.items.length;order++){
+        var i=scene.stack_order ? scene.stack_order[order] : order;
         var item=scene.items[i];
         if(!layers[item.layer]){
             var layer=doc.layers.add(); layer.name=item.layer; layers[item.layer]=layer;
@@ -37,6 +42,7 @@ INITIALIZE = '''function initializeSwarm(scene,key){
 
 
 def validate_scene(scene):
+    scene = compile_spatial(scene)
     for dimension in ('width', 'height'):
         value = scene[dimension]
         if not isinstance(value, (int, float)) or not math.isfinite(value) or not 1 <= value <= 16383:
@@ -49,13 +55,32 @@ def validate_scene(scene):
             raise ValueError('Unsupported primitive kind')
         if item['kind'] in ('path', 'arrow') and len(item['points']) < 2:
             raise ValueError('A path needs at least two points')
+        if 'handles' in item:
+            handles = item['handles']
+            if item['kind'] not in ('path','arrow') or len(handles) != len(item['points']):
+                raise ValueError('Provide one Bezier handle record per path anchor')
+            for pair in handles:
+                if not isinstance(pair, dict) or set(pair) - {'left', 'right'}:
+                    raise ValueError('Expected left/right Bezier handles')
+                for point in pair.values():
+                    if len(point) != 2 or not all(math.isfinite(v) for v in point):
+                        raise ValueError('Bezier handles require finite 2D coordinates')
         for point in item_trace(item):
             if not all(math.isfinite(value) for value in point):
                 raise ValueError('Primitive coordinates must be finite')
         if 'gradient' in item:
             validate_gradient(item)
+        if item['kind'] == 'text':
+            if not isinstance(item.get('text'), str) or not item['text'].strip():
+                raise ValueError('A text primitive needs a nonempty semantic label')
+            leading = item.get('leading')
+            if leading is not None and (type(leading) not in (int, float) or not 0 < leading <= 1000):
+                raise ValueError('Text leading must be in (0, 1000] points')
+            if item.get('paragraph_align') not in (None, 'left', 'center', 'right'):
+                raise ValueError('Unknown text paragraph alignment')
         if item['kind'] == 'arrow':
             validate_arrow(item)
+            prepare_arrow(item)
     # Validate all nested numeric attributes, including opacity and rich text runs.
     json.dumps(scene, allow_nan=False)
 
@@ -84,6 +109,8 @@ def validate_gradient(item):
 
 
 def validate_arrow(item):
+    if item.get('arrow_backend', 'auto') not in ('auto','geometry','native'):
+        raise ValueError('Unknown arrow_backend')
     if item.get('closed') or item.get('gradient') or not item.get('stroke') or item.get('stroke_width', 0) <= 0:
         raise ValueError('A native arrow requires an open stroked path')
     options = item.get('arrowheads', {})
@@ -94,15 +121,34 @@ def validate_arrow(item):
         scale = options.get(end + '_scale', 100)
         if not math.isfinite(scale) or scale <= 0:
             raise ValueError('Native arrowhead scales must be positive')
+        for attr in ('length','width'):
+            key=end+'_'+attr
+            if key in options and (not math.isfinite(options[key]) or options[key]<=0
+                                   or item.get('arrow_backend')=='native'):
+                raise ValueError('Explicit head dimensions require positive geometry lengths in points')
     if not options.get('start', 0) and not options.get('end', 7):
         raise ValueError('A native arrow requires at least one arrowhead')
     if options.get('align', 0) not in (0, 1):
         raise ValueError('Native arrowhead alignment must be 0 or 1')
+    coordinates = [tuple(p) for p in item['points']]
+    coordinates.extend(tuple(p) for pair in item.get('handles', []) for p in pair.values())
+    if len(set(coordinates)) < 2:
+        raise ValueError('An arrow needs an endpoint direction')
 
 
 def item_trace(item):
     if item['kind'] in ('path', 'arrow'):
         points = [list(point) for point in item['points']]
+        if item.get('handles'):
+            trace=[points[0]]
+            segments=list(zip(points,points[1:]))
+            if item.get('closed'):
+                segments.append((points[-1],points[0]))
+            for i,(a,b) in enumerate(segments):
+                p=item['handles'][i].get('right',a)
+                q=item['handles'][(i+1)%len(points)].get('left',b)
+                trace.extend(split((a,p,q,b),j/16)[0][3] for j in range(1,17))
+            return trace
         if item.get('closed'):
             points.append(points[0])
         return points
@@ -120,6 +166,7 @@ def item_bounds(item, width, height):
 
 
 def plan_primitive_waves(scene, agents, max_waves=72):
+    scene = compile_spatial(scene)
     if not 2 <= agents <= 30:
         raise ValueError('agents must be 2..30')
     width, height = scene['width'], scene['height']
@@ -154,9 +201,26 @@ def initialize_scene(client, scene, key):
     return client.execute_jsx(installation_script(scene, key))
 
 
+def prepare_arrow(item):
+    if item['kind']!='arrow':
+        return item
+    options=item.get('arrowheads',{})
+    backend=item.get('arrow_backend','auto')
+    triangular=all(n in (0,7) for n in (options.get('start',0),options.get('end',7)))
+    sized=any(k.endswith(('_width','_length')) for k in options)
+    attempt=backend=='native' or (backend=='auto' and not sized and (not triangular or bool(item.get('dash'))))
+    result=dict(item,attempt_native=attempt)
+    if backend!='native':
+        result['geometry']=artwork_arrow(item)
+    return result
+
+
 def installation_script(scene, key):
+    scene = dict(compile_spatial(scene), arrow_library=(ROOT/'src/illustrator/assets/arrow-styles.ai').as_posix())
+    scene['items']=[prepare_arrow(o) for o in scene['items']]
     # Keep the scene and renderer in one ExtendScript closure for the entire run.
-    setup = '(function(){' + INITIALIZE + ARROW_TEMPLATE.read_text(encoding='utf-8') + TEMPLATE.read_text(encoding='utf-8')
+    setup = '(function(){' + INITIALIZE + '\n' + NATIVE_TEXT + '\n'
+    setup += '\n'.join(t.read_text(encoding='utf-8') for t in (ARROW_TEMPLATE,ARROW_PATH,TEMPLATE))
     setup += '\nvar scene=' + jsx_literal(scene) + ', key=' + jsx_literal(key) + ';\n'
     return setup + '''
         initializeSwarm(scene,key);
@@ -188,16 +252,46 @@ def draw_primitive_wave(client, scene, key, indices, completed, texts):
 
 
 def verify_scene(client, scene):
+    scene = compile_spatial(scene)
     expected = {('SCI_TEXT_' if item['kind'] == 'text' else 'SCI_PATH_') + item['id']:
-                item.get('text', '').replace('\n', '\r') for item in scene['items']}
+                item['text'] if item['kind']=='text' else None for item in scene['items']}
     gradients = {'SCI_PATH_' + item['id']: item['gradient'] for item in scene['items'] if 'gradient' in item}
-    script = '''(function(expected,gradients){
-        var doc=app.activeDocument, seen={}, leaves=0;
+    arrows = {item['id']: prepare_arrow(item) for item in scene['items'] if item['kind']=='arrow'}
+    script = '''(function(expected,gradients,arrows){
+        NATIVE_TEXT
+        var doc=app.activeDocument, seen={}, leaves=0, heads={}, nativeCount=0, geometryCount=0;
         if(doc.rasterItems.length || doc.placedItems.length) throw new Error('Raster output');
+        for(var id in arrows){
+            if(!arrows.hasOwnProperty(id))continue;
+            var spec=arrows[id], shaft=doc.pathItems.getByName('SCI_PATH_'+id);
+            var geometry=spec.geometry, dashed=shaft.parent.name==='SCI_ARROW_'+id;
+            if(!shaft.editable)throw Error('Uneditable arrow: '+id);
+            if(shaft.closed || dashed){
+                geometryCount++;
+                if(!geometry || spec.arrow_backend==='native')throw Error('Unexpected geometric arrow: '+id);
+                if(dashed){
+                    if(!geometry.shaft || !shaft.parent.editable || shaft.closed || !shaft.stroked ||
+                       shaft.parent.pathItems.length!==1+geometry.heads.length)throw Error('Invalid dashed shaft: '+id);
+                    for(var j=0;j<geometry.heads.length;j++){
+                        var name='SCI_HEAD_'+id+'_'+j, head=shaft.parent.pathItems.getByName(name);
+                        if(!head.editable || !head.closed || !head.filled || head.stroked || head.pathPoints.length!==3)
+                            throw Error('Invalid geometry arrowhead: '+name);
+                        heads[name]=true;
+                    }
+                }else if(!geometry.outline || !shaft.filled || shaft.stroked){
+                    throw Error('Expected a single filled arrow outline: '+id);
+                }
+            }else{
+                nativeCount++;
+                if(!spec.attempt_native || !shaft.stroked)throw Error('Native arrow was not requested: '+id);
+            }
+        }
         for(var i=0;i<doc.pageItems.length;i++){
             var item=doc.pageItems[i]; if(item.typename==='GroupItem') continue;
+            if(heads[item.name]){delete heads[item.name];continue;}
             if(!expected.hasOwnProperty(item.name) || seen[item.name]) throw new Error('Unexpected primitive');
-            if(item.typename==='TextFrame' && item.contents!==expected[item.name]) throw new Error('Text changed');
+            if(expected[item.name]!==null) verifyNativeTextFrame(item,expected[item.name]);
+            else if(item.typename!=='PathItem') throw Error('Expected a native path: '+item.name);
             if(gradients.hasOwnProperty(item.name)){
                 var spec=gradients[item.name], paint=item.fillColor, stops=spec.stops;
                 if(paint.typename!=='GradientColor' || paint.gradient.gradientStops.length!==stops.length)
@@ -216,11 +310,26 @@ def verify_scene(client, scene):
             seen[item.name]=true; leaves++;
         }
         var count=0; for(var name in expected){if(expected.hasOwnProperty(name)) count++;}
-        if(count!==leaves) throw new Error('Missing primitive'); return 'verified|'+leaves;
-    })(EXPECTED,GRADIENTS);'''.replace('EXPECTED', jsx_literal(expected)).replace('GRADIENTS', jsx_literal(gradients))
-    result = client.execute_jsx(script)
-    if result != f"verified|{len(scene['items'])}":
+        if(count!==leaves) throw new Error('Missing primitive');
+        return 'verified|'+leaves+'|'+nativeCount+'|'+geometryCount+'|'+doc.pathItems.length;
+    })'''.replace('NATIVE_TEXT',NATIVE_TEXT) + '(' + ','.join(map(jsx_literal, (expected,gradients,arrows))) + ');'
+    result = client.execute_jsx(script).split('|')
+    if result[:2] != ['verified',str(len(scene['items']))]:
         raise RuntimeError(result)
+
+    if scene.get('occlusions') or arrows or any(item.get('handles') for item in scene['items']):
+        objects = []
+        for item in scene['items']:
+            prefix = 'SCI_TEXT_' if item['kind']=='text' else 'SCI_PATH_'
+            objects.append(dict(id=item['id'], name=prefix+item['id'], layer=item['layer'],
+                                group=item.get('group'), points=item.get('points'), handles=item.get('handles'),
+                                closed=bool(item.get('closed')), geometry=arrows.get(item['id'],{}).get('geometry')))
+        verifier = (ROOT/'src/illustrator/jsx/verify_occlusion.jsx').read_text(encoding='utf-8-sig')
+        relations=scene.get('occlusions',[])
+        check = verifier+'('+jsx_literal(relations)+','+jsx_literal(objects)+');'
+        if client.execute_jsx(check) != 'verified|'+str(len(relations)):
+            raise RuntimeError('Native occlusion inspection failed')
+    return dict(native_arrows=int(result[2]), geometric_arrows=int(result[3]), path_items=int(result[4]))
 
 
 def write_commands(scene, path, agents, duration):

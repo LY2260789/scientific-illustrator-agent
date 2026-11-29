@@ -14,7 +14,8 @@ sys.path.insert(0, str(ROOT / 'src'))
 class GradientDirectionIntegrationTests(unittest.TestCase):
     def test_rendered_vertical_and_horizontal_gradients(self):
         from PIL import Image
-        from illustrator.com_client import IllustratorClient, jsx_literal
+        from illustrator.com_client import jsx_literal
+        from illustrator.guarded_client import GuardedIllustratorClient as IllustratorClient
         items = []
         for index in range(3):
             x = 10 + index * 120
@@ -57,7 +58,8 @@ class GradientDirectionIntegrationTests(unittest.TestCase):
                     self.assertLess(pixels.getpixel((340, 80))[1], 35)
                     pixels.close()
             finally:
-                client.execute_jsx("app.activeDocument.close(SaveOptions.DONOTSAVECHANGES); 'closed test document';")
+                if client.available:
+                    client.execute_jsx("app.activeDocument.close(SaveOptions.DONOTSAVECHANGES); 'closed test document';")
 
 
 if __name__ == '__main__':

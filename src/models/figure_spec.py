@@ -31,6 +31,8 @@ class TextStyle(SpecModel):
     font: str = "ArialMT"
     size: float = Field(default=9, ge=7, le=100)
     color: str = "#16324F"
+    leading: Optional[float] = Field(default=None,gt=0,le=1000)
+    paragraph_align: Optional[Literal["left","center","right"]] = None
 
     @validator("color")
     def valid_color(cls, value: str) -> str:
@@ -56,12 +58,13 @@ class StyleSpec(SpecModel):
 
 
 class ArrowStyle(SpecModel):
-    """Polyline and editable triangular arrowhead appearance."""
+    """Shaft and triangular head dimensions in artboard points."""
 
     color: str = "#2867A0"
     width: float = Field(default=1, gt=0, le=10)
     head: bool = True
     head_size: float = Field(default=6, ge=2, le=20)
+    head_width: Optional[float] = Field(default=None, gt=0, le=100)
 
     _color = validator("color", allow_reuse=True)(TextStyle.valid_color.__func__)
 

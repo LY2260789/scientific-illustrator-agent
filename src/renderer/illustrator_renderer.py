@@ -7,8 +7,9 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from illustrator.com_client import IllustratorClient, IllustratorError, jsx_literal
-from illustrator.jsx_builder import JSXBuilder
+from illustrator.com_client import IllustratorError, jsx_literal
+from illustrator.guarded_client import GuardedIllustratorClient as IllustratorClient
+from illustrator.jsx_builder import JSXBuilder, NATIVE_TEXT
 from layout.base import compute_layout
 from models.figure_spec import FigureSpec
 
@@ -46,24 +47,25 @@ def render_figure_spec(spec: FigureSpec, output: Path) -> dict[str, Any]:
             LOGGER.warning("Illustrator: %s", warnings)
         # A paragraph is ONE text frame, including all its line breaks. Verify the
         # real Illustrator document, not just the parameters sent to the renderer.
-        expected_text = {"SCI_TEXT_" + node["id"]: node["label"].replace("\r\n", "\n").replace("\n", "\r")
+        expected_text = {"SCI_TEXT_" + node["id"]: node["label"]
                          for node in scene["nodes"] if node["label"]}
         if scene["title"]:
-            expected_text["SCI_TITLE_text"] = scene["title"].replace("\r\n", "\n").replace("\n", "\r")
-        verify_text = """(function (expected) {
+            expected_text["SCI_TITLE_text"] = scene["title"]
+        verify_text = """(function (expected) { NATIVE_TEXT
             var frames = app.activeDocument.textFrames, seen = {}, total = 0;
             for (var i = 0; i < frames.length; i++) {
                 var frame = frames[i], name = frame.name;
                 if (name.indexOf('SCI_') !== 0) continue;
-                if (!expected.hasOwnProperty(name) || seen[name] || frame.contents !== expected[name])
+                if (!expected.hasOwnProperty(name) || seen[name])
                     throw new Error('Text block integrity failed: ' + name);
+                verifyNativeTextFrame(frame, expected[name]);
                 seen[name] = true; total++;
             }
             for (var key in expected) {
                 if (expected.hasOwnProperty(key) && !seen[key]) throw new Error('Missing text block: ' + key);
             }
             return total;
-        })(DATA);""".replace("DATA", jsx_literal(expected_text))
+        })(DATA);""".replace("NATIVE_TEXT", NATIVE_TEXT).replace("DATA", jsx_literal(expected_text))
         text_blocks = int(client.execute_jsx(verify_text))
         # Read actual objects back from Illustrator, rather than assuming successful creation.
         object_script = """(function () {

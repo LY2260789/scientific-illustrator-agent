@@ -4,7 +4,7 @@
 
 Scientific Illustrator Agent connects AI agents to desktop Adobe Illustrator through Python, Windows COM and ExtendScript. An agent interprets a drawing request or reference image, creates a validated FigureSpec, and renders native vector objects with editable text.
 
-**Status: experimental v0.3 — installable CLI Skill.** Includes sequential element construction, optional multi-cursor swarm presentations, direct generation, speed presets and GIF replay. The core renderer and the SOC cursor presentation have been exercised on Illustrator 2022.
+**Version 0.4.0.** The installable Windows CLI Skill supports editable 2D reconstruction, projected 3D solids, sequential construction and optional multi-cursor presentation. [Capability audit](docs/capability_audit.md) · [Research drawing library](docs/knowledge/README.md) · [Design architecture and roadmap](docs/design_architecture.md)
 
 ## Capabilities
 
@@ -13,7 +13,8 @@ Scientific Illustrator Agent connects AI agents to desktop Adobe Illustrator thr
 | Natural-language workflow design | Agent creates FigureSpec; horizontal and vertical layout |
 | Simple reference reconstruction | Agent interprets image; normalized positions in FigureSpec |
 | Editable graphics | Rectangles, rounded rectangles, ellipses, text, lines and arrows |
-| Text integrity | One text block per label, including multiline labels; contents checked after rendering |
+| Projected 3D Artwork | Straight and circular-bend extruded arrows, cuboids, a shared camera and light, editable visible faces, explicit back/front ordering |
+| Text integrity | One native editable text frame per label, with multiline content read back from Illustrator |
 | Object identification | Named objects and an exported registry |
 | Deliverables | Native AI document, PNG preview, specification and rendering trace |
 | Sequential element construction（逐元素叠加） | Add editable SVG graphical units in order, with adjustable pacing and optional GIF replay |
@@ -107,6 +108,15 @@ Example requests for an agent with this Skill installed:
 
 The agent should read the schema, write and validate a FigureSpec, render it, and inspect the PNG preview. See [input modes](docs/input_modes.md), [the schema](src/models/figure_spec.py), and [example specifications](examples/specs).
 
+### Project a 3D Artwork scene
+
+```powershell
+python examples/render_artwork.py examples/specs/projected_solids.json --validate-only
+python examples/render_artwork.py examples/specs/projected_solids.json --output outputs/solids.ai
+```
+
+The regression scene uses an editable arrow behind a cuboid and one native two-line label. Keep the source JSON when a new view or 3D adjustment is needed. [Artwork geometry and text contract](docs/artwork_geometry.md)
+
 ### Sequential element construction（逐元素叠加）
 
 Watch an editable figure build up in the source order. Illustrator adds a real
@@ -139,9 +149,10 @@ workflow and progressive SVG commands remain available through their existing
 entry points.
 
 The scene and JSX renderer are loaded once. The SOC case uses 553 objects,
-including 11 native gradient fills and 19 native endpoint arrows. Each colored
-ribbon is one complete path. Each arrow is an open path with an Illustrator
-arrowhead preset, editable through the Stroke panel.
+including 11 native gradient fills and 19 editable arrows. Each colored
+ribbon and each solid triangular arrow is one complete Illustrator path.
+For adjustable Stroke-panel endpoints, select a bundled native style as
+described in [the arrow geometry guide](docs/swarm_demo.md).
 Small index-only COM calls draw the spatial batches, followed by full object
 and text verification before saving.
 
@@ -194,31 +205,28 @@ and runtime logs are excluded from this repository.
 .\.venv\Scripts\python.exe -m unittest discover -s tests
 ```
 
-The current suite contains 30 offline tests and two opt-in desktop regression
-tests. Offline checks cover the COM wrapper,
+Offline checks cover the COM wrapper,
 specification validation, layout, SVG input validation, cursor planning,
-alignment and cancellation. The complete SOC cursor run was also checked in
+alignment, cancellation, 3D projection and occlusion. The complete SOC cursor run was also checked in
 Illustrator 2022, including actual object names, counts and text contents.
 
-Run the opt-in pixel check on an interactive Windows desktop with Illustrator
-available. They verify both vertical gradient directions, a horizontal gradient,
-and native endpoint arrows after saving and reopening an AI document.
+Enable desktop tests on an interactive Windows desktop with Illustrator available. They check
+gradient direction, native and geometric arrows, hidden geometry, and multiline editing after reopening an AI file.
 
 ```powershell
 $env:ILLUSTRATOR_INTEGRATION = '1'
-python tests/test_gradient_direction_integration.py
-python tests/test_native_arrow_integration.py
+python -m unittest discover -s tests -v
 ```
 
 ```text
 SKILL.md              Agent workflow and operational guidance
 src/illustrator/      COM bridge, JSX builder and drawing scripts
 src/models/           FigureSpec validation
-src/layout/           Layout computation
+src/layout/           2D layout, arrow geometry, projected solids and stacking
 src/renderer/         Document rendering and output verification
 examples/             Connection demo and generic specifications
 tests/                Offline tests and manual connection entry point
-docs/                 Input modes and development notes
+docs/                 Input modes, capability audit, roadmap and knowledge library
 ```
 
 ## Troubleshooting

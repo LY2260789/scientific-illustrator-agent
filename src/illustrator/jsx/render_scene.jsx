@@ -24,16 +24,16 @@ function renderScene(scene) {
         function point(p) { return [board[0] + p[0], board[1] - p[1]]; }
         function text(container, name, content, x, y, width, height, style) {
             checkpoint(name + ": create text frame");
-            var t = container.textFrames.add(); t.name = name;
-            t.contents = content.replace(/\r\n|\n/g, "\r");
+            var t = createNativeTextFrame(container,name,content);
             // Reacquire live host-object attributes after each mutation.
+            checkpoint(name + ": font");
+            try { t.textRange.characterAttributes.textFont = app.textFonts.getByName(style.font); }
+            catch (e) { warnings.push("Font unavailable: " + style.font + "; " + name); }
             checkpoint(name + ": size");
             t.textRange.characterAttributes.size = style.size;
             checkpoint(name + ": color");
             t.textRange.characterAttributes.fillColor = rgb(style.color);
-            checkpoint(name + ": font");
-            try { t.textRange.characterAttributes.textFont = app.textFonts.getByName(style.font); }
-            catch (e) { warnings.push("Font unavailable: " + style.font + "; " + name); }
+            applyNativeParagraphLayout(t,style.leading,style.paragraph_align);
             checkpoint(name + ": redraw and measure");
             app.redraw();
             if (t.width > width + 0.5 || t.height > height + 0.5) {
@@ -50,24 +50,16 @@ function renderScene(scene) {
             var edge = scene.edges[i], points = edge.points, style = edge.style;
             checkpoint("edge " + edge.id);
             var group = edgeLayer.groupItems.add(); group.name = "SCI_EDGE_" + edge.id;
-            var path = group.pathItems.add(); path.name = "SCI_PATH_" + edge.id;
-            var converted = [];
-            for (var j = 0; j < points.length; j++) converted.push(point(points[j]));
-            path.setEntirePath(converted); path.filled = false;
-            path.stroked = true; path.strokeColor = rgb(style.color); path.strokeWidth = style.width;
-            count++;
             if (style.head) {
-                var tip = points[points.length - 1], prev = points[points.length - 2];
-                var dx = tip[0] - prev[0], dy = tip[1] - prev[1];
-                var length = Math.sqrt(dx * dx + dy * dy);
-                var ux = dx / length, uy = dy / length, size = style.head_size;
-                var bx = tip[0] - ux * size, by = tip[1] - uy * size;
-                var head = group.pathItems.add(); head.name = "SCI_HEAD_" + edge.id;
-                head.setEntirePath([point(tip), point([bx - uy * size * 0.45, by + ux * size * 0.45]),
-                    point([bx + uy * size * 0.45, by - ux * size * 0.45])]);
-                head.closed = true; head.filled = true; head.fillColor = rgb(style.color); head.stroked = false;
-                count++;
+                drawArrowGeometry(group,edge.id,edge.geometry,point,rgb(style.color),style.width,null);
+            } else {
+                var path=group.pathItems.add(), converted=[];
+                path.name="SCI_PATH_"+edge.id;
+                for(var j=0;j<points.length;j++) converted.push(point(points[j]));
+                path.setEntirePath(converted); path.filled=false;
+                path.stroked=true; path.strokeColor=rgb(style.color); path.strokeWidth=style.width;
             }
+            count++;
         }
         var nodeLayer = layer("SCI_NODES");
         for (var k = 0; k < scene.nodes.length; k++) {

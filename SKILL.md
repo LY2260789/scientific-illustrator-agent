@@ -1,17 +1,46 @@
 ---
 name: scientific-illustrator-agent
-description: Create editable scientific diagrams in desktop Adobe Illustrator through Python and Windows COM. Supports sequential element construction and optional multi-cursor swarm presentations when requested.
+description: Create editable scientific diagrams in desktop Adobe Illustrator through Python and Windows COM. Use for reference reconstruction, projected 3D solids and arrows, native multiline labels, or optional multi-cursor drawing on Windows.
 ---
 
 # Scientific Illustrator Agent
 
-This skill bundles the Python engine beside this file. Resolve all relative paths below against this skill directory, not the user's working directory. Windows and locally installed Illustrator are required. Illustrator 2022 was tested; 2020 compatibility is intended but not verified. This is a CLI skill, not an MCP server.
+Version 0.4.0. Resolve relative paths against this skill directory. Native rendering uses the bundled Python CLI and a locally installed Illustrator on Windows. Desktop validation uses Illustrator 2022.
 
 ## Prepare
 
 Use an available Windows Python 3.9+ with pywin32, Pydantic and Pillow. If dependencies are missing, create a local virtual environment and install `requirements.txt`; do not replace the user's global Python packages. See `README.md` for installation and COM troubleshooting.
 
 Run `python "<skill-directory>/examples/hello_illustrator.py" --connect-only` to check Illustrator. COM Dispatch can start Illustrator automatically. This does not guarantee the window is foreground. Never terminate Illustrator or repeatedly retry a failed mutation.
+
+## Overlapping objects and projected 3D references
+
+For overlapping scientific objects, inspect the global projection and junctions before tracing local contours. Identify physical objects, group their parts, and record supported back/front relations. Use one full editable shape when supported by the evidence. Keep ambiguous fragments explicit. Read `docs/occlusion.md` for completion evidence, native stacking, reference probes and the prism regression fixture.
+
+Use `examples/render_artwork.py` for structured native Artwork scenes or `examples/swarm_draw.py --scene-json` for a requested swarm. Inspect native object ancestry and anchors, compare the preview to the reference at both hidden and visible locations, and revise the evidence or ordering when they differ. Use the basic FigureSpec route below for conventional node-and-edge diagrams.
+
+For a solid straight or circular-bend arrow or a cuboid, use the optional Artwork `solids` field and one shared camera. Use a model-space origin, direction, normal and dimensions. Declare supported whole-object front/back relations and retain the original JSON to regenerate at another view. Inspect the preview and temporarily hide a foreground object to check the complete paths behind it. See [the 3D and text contract](docs/artwork_geometry.md) and [the tested case library](docs/knowledge/README.md).
+
+## Native text
+
+Create one editable TextFrame per semantic label. For a label such as `Recycled\nnutrients`, supply the complete string in one field. Keep independent labels separate. Specify paragraph leading and alignment when matching a reference. Confirm that all lines survive save and reopen in one frame, with the original font and placement. For SVG, encode supported lines in one authored `<text>` and keep independent `<text>` elements separate. See [the 3D and text contract](docs/artwork_geometry.md).
+
+## Single cartoon hand（单手执笔）
+
+When asked to show a single hand drawing in Illustrator, run the Artwork scene
+with `examples/draw_scene_with_pen.py`. The native temporary hand follows each
+route on the Illustrator canvas. The pen trail occupies the final object's
+stacking slot until the complete editable object is drawn. The hand layer is
+removed before saving the AI. The MP4 uses actual Illustrator stage exports
+with the same pen motion reproduced between stages. FFmpeg is required.
+
+```powershell
+python examples/draw_scene_with_pen.py examples/specs/occluded_prism.json --reference examples/specs/occluded_prism_reference.png --output-dir outputs/prism_pen_new --seconds 9
+```
+
+Deliver `drawing.ai`, `final.png` and `single-pen.mp4`. Inspect the
+`hand-*.png` snapshots exported during the live drawing and the occlusion
+checks in `process.json`.
 
 ## Draw
 
@@ -66,12 +95,14 @@ overlay animates their presentation cursors. Describe the cursor count and COM
 execution accurately when discussing agents or concurrency. The scene and JSX
 renderer are cached once, followed by small index-only drawing commands.
 
-Represent a recognized connector arrow as one semantic `kind: "arrow"` with
-an open path and native `arrowheads` settings. Read the native-arrow schema in
-`docs/swarm_demo.md`. The runtime prepares Illustrator endpoint presets once
-and duplicates complete styled paths during waves. Preserve the arrow as a
-single editable drawing task. Use native `gradient` fills for complete shapes,
-with start/end coordinates defining their direction.
+Represent a connector as one semantic `kind: "arrow"`. Supply its full route and
+any measured Bezier handles, head width and depth. Solid triangular arrows use
+one closed filled Illustrator path through the shaft, shoulders and tip. Keep
+the complete arrow in its planned slot beneath any foreground occluder. Inspect
+both sides of each tip at high zoom and check the reopened path's anchors.
+For an adjustable Stroke-panel arrow, use a supported bundled style with
+`arrow_backend: "native"`. See `docs/swarm_demo.md` for dimensions, fallback
+behavior and the desktop regression command.
 
 Alignment is automatic on supported Windows Illustrator canvases. Keep the
 view fixed while drawing. `--manual-align` provides drag calibration, and Esc

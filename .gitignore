@@ -29,3 +29,6 @@ private/
 !examples/soc_graphical_abstract/preview.png
 !examples/soc_graphical_abstract/reference.png
 demos/
+!examples/specs/occluded_prism_reference.png
+!src/illustrator/assets/arrow-styles.ai
+!examples/assets/cartoon_stylus.png

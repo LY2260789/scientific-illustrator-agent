@@ -7,6 +7,7 @@ import textwrap
 from typing import Any
 
 from models.figure_spec import FigureSpec
+from layout.arrow_geometry import build_arrow
 
 
 def compute_layout(spec: FigureSpec) -> dict[str, Any]:
@@ -74,8 +75,11 @@ def compute_layout(spec: FigureSpec) -> dict[str, Any]:
             points = [start, end]
         if any(math.hypot(b[0] - a[0], b[1] - a[1]) < 0.01 for a, b in zip(points, points[1:])):
             raise ValueError(f"Edge {edge.id} contains a zero-length segment")
-        if edge.arrow_style.head and math.dist(points[-2], points[-1]) < edge.arrow_style.head_size:
-            raise ValueError(f"Edge {edge.id} is too short for its arrowhead")
-        edges.append(dict(id=edge.id, points=points, style=edge.arrow_style.dict()))
+        record = dict(id=edge.id, points=points, style=edge.arrow_style.dict())
+        if edge.arrow_style.head:
+            size=edge.arrow_style.head_size
+            radius=(edge.arrow_style.head_width or size*.9)/2
+            record['geometry']=build_arrow(points,edge.arrow_style.width,end=(size,radius))
+        edges.append(record)
     return dict(width=width, height=height, title=spec.title, margin=margin,
                 title_style=spec.style.text.dict(), nodes=nodes, edges=edges)

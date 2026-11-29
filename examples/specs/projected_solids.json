@@ -1,0 +1,42 @@
+{
+  "width": 440,
+  "height": 270,
+  "camera": {
+    "projection": "orthographic",
+    "eye": [165, -310, 220],
+    "target": [0, 0, 0],
+    "center": [220, 130],
+    "scale": 1.5
+  },
+  "lighting": {"direction": [-1, -2, 4], "ambient": 0.57},
+  "solids": [
+    {
+      "id": "Flow", "kind": "arrow", "layer": "Diagram", "fill": "#54BED7",
+      "origin": [-110, 12, 0], "axis": [1, 0, 0], "normal": [0, 0, 1],
+      "length": 220, "width": 19, "thickness": 11, "head_length": 44, "head_width": 49
+    },
+    {
+      "id": "Block", "kind": "cuboid", "layer": "Diagram", "fill": "#E7AE62",
+      "origin": [-22, -32, 0], "axis": [1, 0, 0], "normal": [0, 0, 1],
+      "length": 45, "width": 40, "thickness": 65
+    }
+  ],
+  "items": [
+    {
+      "id": "Nutrients", "kind": "text", "layer": "Diagram",
+      "text": "Recycled\r\nnutrients", "font": "ArialMT", "size": 16,
+      "leading": 20, "paragraph_align": "center", "fill": "#17334A",
+      "x": 130, "y": 206, "width": 180, "height": 55
+    },
+    {
+      "id": "FlowLabel", "kind": "text", "layer": "Diagram",
+      "text": "Flow", "font": "ArialMT", "size": 12, "fill": "#17334A",
+      "x": 324, "y": 206, "width": 95, "height": 28
+    }
+  ],
+  "occlusions": [
+    {"back": "Flow", "front": "Block"},
+    {"back": "Block", "front": "Nutrients"},
+    {"back": "Block", "front": "FlowLabel"}
+  ]
+}

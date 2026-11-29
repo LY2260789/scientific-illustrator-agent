@@ -1,0 +1,263 @@
+{
+  "width": 400,
+  "height": 230,
+  "items": [
+    {
+      "id": "particle",
+      "kind": "ellipse",
+      "layer": "Specimen",
+      "group": null,
+      "x": 211,
+      "y": 100,
+      "width": 44,
+      "height": 44,
+      "fill": "#DCA25F"
+    },
+    {
+      "id": "upper_face",
+      "kind": "path",
+      "closed": true,
+      "points": [
+        [
+          130,
+          85
+        ],
+        [
+          157,
+          60
+        ],
+        [
+          272,
+          60
+        ],
+        [
+          245,
+          85
+        ]
+      ],
+      "layer": "Specimen",
+      "group": "Prism",
+      "fill": "#A9C5AF"
+    },
+    {
+      "id": "rising_flow",
+      "kind": "arrow",
+      "layer": "Specimen",
+      "group": "Transport",
+      "stroke": "#77C7D4",
+      "stroke_width": 5,
+      "arrowheads": {
+        "start": 0,
+        "end": 7,
+        "end_scale": 45,
+        "align": 0
+      },
+      "points": [
+        [
+          83,
+          191
+        ],
+        [
+          83,
+          40
+        ]
+      ]
+    },
+    {
+      "id": "side_face",
+      "kind": "path",
+      "closed": true,
+      "points": [
+        [
+          245,
+          85
+        ],
+        [
+          272,
+          60
+        ],
+        [
+          272,
+          150
+        ],
+        [
+          245,
+          175
+        ]
+      ],
+      "layer": "Specimen",
+      "group": "Prism",
+      "fill": "#497567"
+    },
+    {
+      "id": "front_face",
+      "kind": "rect",
+      "layer": "Specimen",
+      "group": "Prism",
+      "x": 130,
+      "y": 85,
+      "width": 115,
+      "height": 90,
+      "fill": "#6FA48E"
+    },
+    {
+      "id": "horizontal_flow",
+      "kind": "arrow",
+      "layer": "Specimen",
+      "group": "Transport",
+      "stroke": "#F3F5F0",
+      "stroke_width": 5,
+      "arrowheads": {
+        "start": 0,
+        "end": 7,
+        "end_scale": 45,
+        "align": 0
+      },
+      "completion": {
+        "method": "straight",
+        "evidence": "Two same-width collinear runs continue across two opaque prism faces.",
+        "visible_runs": [
+          [
+            [
+              25,
+              120
+            ],
+            [
+              130,
+              120
+            ]
+          ],
+          [
+            [
+              272,
+              120
+            ],
+            [
+              369,
+              120
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "id": "field",
+      "kind": "rect",
+      "layer": "Ground",
+      "group": null,
+      "x": 0,
+      "y": 0,
+      "width": 400,
+      "height": 230,
+      "fill": "#344859"
+    }
+  ],
+  "occlusions": [
+    {
+      "back": "field",
+      "front": "horizontal_flow"
+    },
+    {
+      "back": "field",
+      "front": "front_face"
+    },
+    {
+      "back": "horizontal_flow",
+      "front": "rising_flow"
+    },
+    {
+      "back": "horizontal_flow",
+      "front": "front_face"
+    },
+    {
+      "back": "horizontal_flow",
+      "front": "side_face"
+    },
+    {
+      "back": "horizontal_flow",
+      "front": "upper_face"
+    },
+    {
+      "back": "front_face",
+      "front": "particle"
+    },
+    {
+      "back": "side_face",
+      "front": "particle"
+    }
+  ],
+  "reference_probes": [
+    {
+      "label": "visible incoming shaft",
+      "point": [
+        55,
+        120
+      ],
+      "tolerance": 12
+    },
+    {
+      "label": "crossing foreground arrow",
+      "point": [
+        83,
+        120
+      ],
+      "tolerance": 12
+    },
+    {
+      "label": "covered by front",
+      "point": [
+        170,
+        120
+      ],
+      "tolerance": 12
+    },
+    {
+      "label": "covered by side",
+      "point": [
+        265,
+        120
+      ],
+      "tolerance": 12
+    },
+    {
+      "label": "particle in front of prism",
+      "point": [
+        237,
+        120
+      ],
+      "tolerance": 12
+    },
+    {
+      "label": "visible outgoing shaft",
+      "point": [
+        330,
+        120
+      ],
+      "tolerance": 12
+    },
+    {
+      "label": "top of solid",
+      "point": [
+        196,
+        72
+      ],
+      "tolerance": 12
+    },
+    {
+      "label": "continuity away from crossing",
+      "point": [
+        83,
+        90
+      ],
+      "tolerance": 12
+    },
+    {
+      "label": "background",
+      "point": [
+        34,
+        157
+      ],
+      "tolerance": 12
+    }
+  ]
+}

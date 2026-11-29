@@ -204,18 +204,22 @@ class SwarmOverlay:
                     origin[1] + (target[1] - origin[1]) * smooth)
         self.positions[worker] = position
         x, y = self.point(*position)
-        left, top = self.point(bounds[0], bounds[1])
-        right, bottom = self.point(bounds[2], bounds[3])
-        self.canvas.create_rectangle(left, top, right, bottom, outline=color,
-                                     width=1, dash=(4, 3), tags='animation')
-        for corner_x, corner_y in [(left, top), (right, top), (left, bottom), (right, bottom)]:
-            self.canvas.create_rectangle(corner_x - 2, corner_y - 2, corner_x + 2,
-                                         corner_y + 2, fill=color, outline='', tags='animation')
+        compact = job.get('compact', False)
+        if not compact:
+            left, top = self.point(bounds[0], bounds[1])
+            right, bottom = self.point(bounds[2], bounds[3])
+            self.canvas.create_rectangle(left, top, right, bottom, outline=color,
+                                         width=1, dash=(4, 3), tags='animation')
+            for corner_x, corner_y in [(left, top), (right, top), (left, bottom), (right, bottom)]:
+                self.canvas.create_rectangle(corner_x - 2, corner_y - 2, corner_x + 2,
+                                             corner_y + 2, fill=color, outline='', tags='animation')
         # A readable pointer with an outline, followed by its colored name tag.
         self.canvas.create_polygon(x, y, x + 4, y + 23, x + 10, y + 16,
                                    x + 17, y + 25, x + 21, y + 22,
                                    x + 14, y + 13, x + 24, y + 11,
                                    fill=color, outline='white', width=1.5, tags='animation')
+        if compact:
+            return
         label = f'DRAW {worker + 1:02d}'
         self.canvas.create_rectangle(x + 23, y + 24, x + 96, y + 45,
                                      fill=color, outline='', tags='animation')
