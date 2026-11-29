@@ -5,7 +5,7 @@ description: Create editable scientific diagrams in desktop Adobe Illustrator th
 
 # Scientific Illustrator Agent
 
-Version 0.4.0. Resolve relative paths against this skill directory. Native rendering uses the bundled Python CLI and a locally installed Illustrator on Windows. Desktop validation uses Illustrator 2022.
+Development build based on 0.4.0. Resolve relative paths against this skill directory. Native rendering uses the bundled Python CLI and a locally installed Illustrator on Windows. Desktop validation uses Illustrator 2022.
 
 ## Prepare
 
@@ -20,6 +20,10 @@ For overlapping scientific objects, inspect the global projection and junctions 
 Use `examples/render_artwork.py` for structured native Artwork scenes or `examples/swarm_draw.py --scene-json` for a requested swarm. Inspect native object ancestry and anchors, compare the preview to the reference at both hidden and visible locations, and revise the evidence or ordering when they differ. Use the basic FigureSpec route below for conventional node-and-edge diagrams.
 
 For a solid straight or circular-bend arrow or a cuboid, use the optional Artwork `solids` field and one shared camera. Use a model-space origin, direction, normal and dimensions. Declare supported whole-object front/back relations and retain the original JSON to regenerate at another view. Inspect the preview and temporarily hide a foreground object to check the complete paths behind it. See [the 3D and text contract](docs/artwork_geometry.md) and [the tested case library](docs/knowledge/README.md).
+
+## Minimum Sufficient Object Representation
+
+Identify the geometry and scientific role first, then use the fewest native objects that preserve meaning, appearance, and editability. A plain rectangular frame needs one closed PathItem with four anchors. Use a single editable path for simple circles, ellipses, polygons, and continuous Bézier curves. Reserve local tracing for boundaries that cannot be expressed faithfully with these primitives. In hybrid SVGs, classify and remove confirmed duplicate traces around a complete outline. Preserve separate scientific marks, projected faces, masks, and intentional compound paths by their role. Follow [semantic geometry and native QA](docs/semantic_geometry.md) to check object counts, continuity, and independent movement after reopening.
 
 ## Native text
 

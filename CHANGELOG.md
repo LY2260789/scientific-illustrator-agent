@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added declared semantic outlines to the shared SVG import workflow. Geometry checks remove confirmed trace edges, report retained candidates, and verify single editable Illustrator paths before saving. Artwork QA now checks basic shape topology and explicit path anchors.
 - Added Windows offline CI for Python 3.9 and 3.12. Documented the interactive Illustrator checks required before tagging a release.
 - Clarified the initial 62-test capability audit and the 63-test v0.4.0 release verification.
 
