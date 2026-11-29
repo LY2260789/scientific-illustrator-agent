@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Added Windows offline CI for Python 3.9 and 3.12. Documented the interactive Illustrator checks required before tagging a release.
+- Clarified the initial 62-test capability audit and the 63-test v0.4.0 release verification.
+
 ## 0.4.0 · 2026-11-29
 
 ### Added

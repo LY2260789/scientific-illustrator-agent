@@ -213,18 +213,31 @@ and runtime logs are excluded from this repository.
 .\.venv\Scripts\python.exe -m unittest discover -s tests
 ```
 
-Offline checks cover the COM wrapper,
+GitHub Actions runs the offline suite for pushes and pull requests on `main`
+using Python 3.9 and 3.12 on Windows. The suite covers the COM wrapper,
 specification validation, layout, SVG input validation, cursor planning,
-alignment, cancellation, 3D projection and occlusion. The complete SOC cursor run was also checked in
-Illustrator 2022, including actual object names, counts and text contents.
+alignment, cancellation, 3D projection and occlusion. Illustrator integration
+tests are skipped in this workflow. [Windows offline workflow](.github/workflows/windows-offline.yml)
 
-Enable desktop tests on an interactive Windows desktop with Illustrator available. They check
-gradient direction, native and geometric arrows, hidden geometry, and multiline editing after reopening an AI file.
+### Illustrator release checks
+
+Before tagging a release, confirm the Windows workflow is green for the release
+commit. Check out that same commit on an interactive Windows desktop with
+Illustrator, then run the full suite and the four-cursor smoke test. Choose a
+fresh output directory for the smoke test.
 
 ```powershell
+python examples/hello_illustrator.py --connect-only
 $env:ILLUSTRATOR_INTEGRATION = '1'
 python -m unittest discover -s tests -v
+python examples/swarm_draw.py --scene-json examples/specs/projected_solids.json --output-dir outputs/swarm_release_check --cursors 4 --duration 5 --start-delay 1
 ```
+
+Verify that the desktop cases ran without skips, the smoke test finishes with
+`status: complete` in `process.json`, and the generated AI and PNG are present.
+Record the commit, Python and Illustrator versions, and test results in the
+release notes. Desktop coverage includes native arrows, gradient direction,
+hidden geometry and editable multiline text after reopening an AI file.
 
 ```text
 SKILL.md              Agent workflow and operational guidance

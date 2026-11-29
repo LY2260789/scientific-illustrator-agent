@@ -12,7 +12,7 @@
 | SVG | `progressive_svg.py` 与 SVG 多鼠标入口验证支持的 SVG 子集，临时导入、整理文字并复制到新文档 |
 | 桌面执行 | `com_client.py` 管理文档所有权，`guarded_client.py` 管理子进程超时和连接故障。已有 Illustrator 26.3.1 历史验收 |
 | 案例与测试 | 核对公开 SOC、投影棱柱、PM2.5、SVG/多鼠标样例，以及工作区的峡湾案例记录。基线 unittest 为 49 通过、5 项桌面用例跳过。默认 pytest 原先误收集 `demos/` 下的旧副本 |
-| 平台 | 当前仓库及两个安装副本的主执行路径为 Windows COM。仓库中未定位到 Mac 适配接口 |
+| 平台 | v0.4.0 发布包的执行路径为 Windows COM。独立的 `macos-preview` 分支提供预览，本次审计范围为 Windows |
 
 状态口径为 **COMPLETE**（实现并通过单独验收）、**PARTIAL**（已有实现且有尚未覆盖的关键需求）、**MISSING**（无实现）、**UNVERIFIED**（存在相关实现，尚缺实际验证）。文档规则、历史截图与单一案例脚本不能独立证明通用功能完成。
 
@@ -39,7 +39,14 @@
 
 ## 可重复验证
 
-Windows、Python 3.9.13、Illustrator 26.3.1 的完整回归为 62 项通过。其中 56 项可离线执行，6 项需要 Illustrator。桌面验证包括多批次二维箭头、原生端点保存重开、渐变方向、棱柱遮挡、三维路径与原生跨行文字。两种三维样例均由 Illustrator 输出 AI/PNG。直箭头的遮挡前后用像素比较和原生锚点读回验证，弧形箭头从带倾角的透视机位查看。
+两次验证均使用 Windows、Python 3.9.13 和 Illustrator 26.3.1。
+
+| 阶段 | 结果 | 新增验证 |
+| --- | --- | --- |
+| 初次能力审计 | 62 项通过，含 56 项离线用例、6 项 Illustrator 实机用例 | 棱柱遮挡、三维路径、原生箭头、渐变与保存重开后的跨行文字 |
+| v0.4.0 正式发布 | 63 项通过，含 56 项离线用例、7 项 Illustrator 实机用例 | 新增 PM2.5 FigureSpec 连续新建三个文档的回归，检查原生文字字号、字体和数量 |
+
+两种三维样例均由 Illustrator 输出 AI/PNG。直箭头的遮挡前后用像素比较和原生锚点读回验证，弧形箭头从带倾角的透视机位查看。正式发布还通过了四光标 Artwork 冒烟检查。[v0.4.0 发布记录](https://github.com/LY2260789/scientific-illustrator-agent/releases/tag/v0.4.0)
 
 ```powershell
 python -m pytest -q
@@ -49,5 +56,7 @@ python examples/render_artwork.py examples/specs/projected_curved_arrow.json --v
 $env:ILLUSTRATOR_INTEGRATION = '1'
 python -m unittest discover -s tests -v
 ```
+
+Windows 离线回归由 GitHub Actions 执行。打 Tag 前，按发布检查流程在 Windows Illustrator 实机上运行桌面套件和四光标冒烟检查，记录实际结果。[Illustrator 发布检查](../README.md#illustrator-release-checks)
 
 下一阶段以非共面箭头与局部遮挡为两个用例，建立几何和原生可编辑性验收后再进入 Scene Graph 接口。见 [七层架构和 P0–P4 路线](design_architecture.md)。
