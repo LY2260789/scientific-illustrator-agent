@@ -6,6 +6,12 @@ Scientific Illustrator Agent connects AI agents to desktop Adobe Illustrator thr
 
 **Version 0.4.0.** The installable Windows CLI Skill supports editable 2D reconstruction, projected 3D solids, sequential construction and optional multi-cursor presentation. [Release downloads](https://github.com/LY2260789/scientific-illustrator-agent/releases) · [Changelog](CHANGELOG.md) · [Capability audit](docs/capability_audit.md) · [Research drawing library](docs/knowledge/README.md) · [Design architecture and roadmap](docs/design_architecture.md)
 
+## Design Philosophy | 设计理念
+
+> **To make complex scientific ideas clearly understood and expressed with beauty and creativity.**
+>
+> **让复杂的科学思想既能被准确理解，又能以富有美感和创造力的方式呈现。**
+
 ## Capabilities
 
 | Capability | Current support |
