@@ -11,8 +11,8 @@
 | Artwork | `render_artwork.py`、`swarm_draw.py` 和 `draw_scene_with_pen.py` → 空间编译 → 预分配堆叠槽位 → 原生绘制与验证 |
 | SVG | `progressive_svg.py` 与 SVG 多鼠标入口验证支持的 SVG 子集，临时导入、整理文字并复制到新文档 |
 | 桌面执行 | `com_client.py` 管理文档所有权，`guarded_client.py` 管理子进程超时和连接故障。已有 Illustrator 26.3.1 历史验收 |
-| 案例与测试 | 核对公开 SOC、投影棱柱、PM2.5、SVG/多鼠标样例，以及工作区的峡湾案例记录。基线 unittest 为 49 通过、5 项桌面用例跳过。默认 pytest 原先误收集 `demos/` 下的旧副本 |
-| 平台 | v0.4.0 发布包的执行路径为 Windows COM。独立的 `macos-preview` 分支提供预览，本次审计范围为 Windows |
+| 案例与测试 | 核对公开 SOC、投影棱柱、PM2.5、SVG/多鼠标样例，以及工作区的峡湾案例记录。本 Fork 的基线 unittest 为 84 通过、8 项桌面用例跳过（Windows 与 macOS 离线矩阵）。默认 pytest 原先误收集 `demos/` 下的旧副本 |
+| 平台 | 本 Fork 起，执行路径为 Windows COM 与 macOS AppleScript 双平台，由 `sys.platform` 动态选择，并动态发现已安装的 Illustrator 版本（不再依赖固定的版本名或本地化名称）。macOS 上多光标叠加层仍仅限 Windows，macOS 以无界面方式完成同样的可编辑绘制。本次审计在 Windows 与 macOS 上分别记录 |
 
 状态口径为 **COMPLETE**（实现并通过单独验收）、**PARTIAL**（已有实现且有尚未覆盖的关键需求）、**MISSING**（无实现）、**UNVERIFIED**（存在相关实现，尚缺实际验证）。文档规则、历史截图与单一案例脚本不能独立证明通用功能完成。
 

@@ -139,6 +139,8 @@ def copy_wave(client, key, jobs):
 
 
 def illustrator_window():
+    if sys.platform != 'win32':
+        return None
     import win32gui
     windows = []
     def visit(hwnd, unused):
@@ -152,8 +154,10 @@ def illustrator_window():
 
 def render(args, prepared, units, events, ready, cancel, result):
     key = 'SCI_SWARM_' + uuid.uuid4().hex
+    headless = sys.platform != 'win32'
     report = {'status': 'running', 'groups': units, 'cursors': args.agents, 'steps': [],
-              'execution': 'single COM worker, batched vector waves, animated presentation cursors'}
+              'execution': ('AppleScript, batched vector waves, head-less (no presentation cursors)' if headless
+                            else 'single COM worker, batched vector waves, animated presentation cursors')}
     source_open = False
     reveal = getattr(args,'reveal_svg',False)
     try:
@@ -171,7 +175,9 @@ def render(args, prepared, units, events, ready, cancel, result):
                     waves = plan_primitive_waves(scene, args.agents)
                     expected_texts = sum(item['kind'] == 'text' for item in scene['items'])
                     expected_paths = units - expected_texts
-                    report['execution'] = 'direct native primitives, one COM worker, spatial waves, synchronized cursor animation'
+                    report['execution'] = ('direct native primitives, AppleScript, spatial waves, head-less (no cursors)'
+                                           if headless
+                                           else 'direct native primitives, one COM worker, spatial waves, synchronized cursor animation')
                     report['objects'] = report.pop('groups')
                     report['native_gradients'] = sum('gradient' in item for item in scene['items'])
                     report['reference_note'] = scene.get('note', '')
@@ -194,13 +200,16 @@ def render(args, prepared, units, events, ready, cancel, result):
                 if rectangle is None and not args.manual_align:
                     from swarm_alignment import align_artboard
                     rectangle = align_artboard(document if reveal else client, hwnd)
-                    print(f'Auto-aligned artboard: {rectangle}', flush=True)
+                    if rectangle is not None:
+                        print(f'Auto-aligned artboard: {rectangle}', flush=True)
                 result['rectangle'] = rectangle
                 events.put({'type': 'init', 'total': units, 'hwnd': hwnd, 'unit': unit,
                             'rectangle': rectangle})
                 if not ready.wait(args.calibration_timeout) or cancel.is_set():
                     raise InterruptedError('Calibration cancelled or timed out')
-                if cancel.wait(args.start_delay):
+                # Head-less macOS runs have no overlay to pace or cancel, so do not
+                # spend the presentation duration sleeping between waves.
+                if not headless and cancel.wait(args.start_delay):
                     raise InterruptedError('Cancelled before drawing')
                 paths = texts = completed = 0
                 warnings = []
@@ -210,7 +219,7 @@ def render(args, prepared, units, events, ready, cancel, result):
                     seconds = args.duration / len(waves)
                     events.put({'type': 'wave', 'jobs': jobs, 'seconds': seconds,
                                 'wave': number, 'waves': len(waves)})
-                    if cancel.wait(seconds):
+                    if not headless and cancel.wait(seconds):
                         raise InterruptedError('Drawing cancelled before next wave')
                     batch_started=time.perf_counter()
                     if args.scene_json:
@@ -333,29 +342,41 @@ def main():
         source = (args.source_svg or ROOT / 'examples/specs/swarm_demo.svg').expanduser().resolve()
         prepared = args.output_dir / 'prepared.svg'
         units = prepare_svg(source, prepared)
-    print(f'Validated {units} drawing units; {args.agents} animated cursors', flush=True)
+    if sys.platform == 'win32':
+        print(f'Validated {units} drawing units; {args.agents} animated cursors', flush=True)
+    else:
+        print(f'Validated {units} drawing units; head-less (no presentation cursors)', flush=True)
     if args.validate_only:
         return 0
-    try:
-        ctypes.windll.shcore.SetProcessDpiAwareness(2)
-    except OSError:
-        pass  # An embedding process may already have selected DPI awareness.
-    from swarm_overlay import SwarmOverlay
     logging.basicConfig(level=logging.INFO, handlers=[logging.FileHandler(args.output_dir / 'process.log', encoding='utf-8')])
     events, ready, cancel = queue.Queue(), threading.Event(), threading.Event()
     result = {}
-    overlay = SwarmOverlay(events, ready, cancel, args.artboard_rect, args.agents, args.calibration_timeout)
-    worker = threading.Thread(target=render, args=(args, prepared, units, events, ready, cancel, result))
-    worker.start()
-    try:
-        overlay.run()
-    finally:
-        result['rectangle'] = overlay.rectangle
-        cancel.set()
+    if sys.platform != 'win32':
+        # macOS: the transparent multi-cursor overlay is Windows-only, so build the
+        # same editable scene head-lessly, without the animated presentation cursors.
+        print('Cursor overlay is Windows-only; drawing without presentation cursors.', flush=True)
         ready.set()
-        worker.join()  # Keep COM ownership alive until any in-flight operation finishes.
+        render(args, prepared, units, events, ready, cancel, result)
+        rectangle = result.get('rectangle')
+    else:
+        try:
+            ctypes.windll.shcore.SetProcessDpiAwareness(2)
+        except OSError:
+            pass  # An embedding process may already have selected DPI awareness.
+        from swarm_overlay import SwarmOverlay
+        overlay = SwarmOverlay(events, ready, cancel, args.artboard_rect, args.agents, args.calibration_timeout)
+        worker = threading.Thread(target=render, args=(args, prepared, units, events, ready, cancel, result))
+        worker.start()
+        try:
+            overlay.run()
+        finally:
+            result['rectangle'] = overlay.rectangle
+            cancel.set()
+            ready.set()
+            worker.join()  # Keep COM ownership alive until any in-flight operation finishes.
+        rectangle = overlay.rectangle
     report = result.get('report', {})
-    report['artboard_screen_rect'] = overlay.rectangle
+    report['artboard_screen_rect'] = rectangle
     (args.output_dir / 'process.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
     print(f"{report.get('status', 'failed')}: {args.output_dir}", flush=True)
     return 0 if report.get('status') == 'complete' else 1

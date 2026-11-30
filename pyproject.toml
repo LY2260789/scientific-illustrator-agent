@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "scientific-illustrator-agent"
 version = "0.4.0"
-description = "Scientific vector drawing through local Illustrator COM and ExtendScript"
+description = "Scientific vector drawing through local Adobe Illustrator COM (Windows) or AppleScript (macOS) and ExtendScript"
 requires-python = ">=3.9"
 dependencies = ["pywin32>=306; sys_platform == 'win32'", "pydantic>=1.10,<3", "Pillow>=9.5,<12", "fonttools>=4.25,<5", "shapely>=2,<3"]
 

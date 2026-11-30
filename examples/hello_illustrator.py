@@ -1,4 +1,4 @@
-"""Run milestones 1-2 on a Windows desktop with local Illustrator installed."""
+"""Run the connection demo against a local Illustrator on Windows or macOS."""
 
 from __future__ import annotations
 

@@ -1,5 +1,6 @@
 """Map Illustrator document coordinates to its native canvas without screenshots."""
 import math
+import sys
 
 
 def map_artboard(artboard, view, viewport):
@@ -13,6 +14,9 @@ def map_artboard(artboard, view, viewport):
 
 
 def align_artboard(client, hwnd):
+    if sys.platform != 'win32':
+        # The screen-mapping overlay is Windows-only; macOS draws without it.
+        return None
     import win32gui
     raw = client.execute_jsx('''(function(){
         var d=app.activeDocument,v=d.views[0];

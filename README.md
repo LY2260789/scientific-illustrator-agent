@@ -2,9 +2,9 @@
 
 **Editable scientific figures in Adobe Illustrator, driven by structured specifications.**
 
-Scientific Illustrator Agent connects AI agents to desktop Adobe Illustrator through Python, Windows COM and ExtendScript. An agent interprets a drawing request or reference image, creates a validated FigureSpec, and renders native vector objects with editable text.
+Scientific Illustrator Agent connects AI agents to desktop Adobe Illustrator through Python, on Windows via COM and on macOS via AppleScript (`osascript`). An agent interprets a drawing request or reference image, creates a validated FigureSpec, and renders native vector objects with editable text. The platform and the installed Illustrator are detected at runtime, so the same code runs on Windows and macOS without configuration.
 
-**Version 0.4.0.** The installable Windows CLI Skill supports editable 2D reconstruction, projected 3D solids, sequential construction and optional multi-cursor presentation. [Release downloads](https://github.com/LY2260789/scientific-illustrator-agent/releases) · [Changelog](CHANGELOG.md) · [Capability audit](docs/capability_audit.md) · [Research drawing library](docs/knowledge/README.md) · [Design architecture and roadmap](docs/design_architecture.md)
+**Version 0.4.0.** The installable CLI Skill (Windows and macOS) supports editable 2D reconstruction, projected 3D solids, sequential construction and optional multi-cursor presentation. [Release downloads](https://github.com/LY2260789/scientific-illustrator-agent/releases) · [Changelog](CHANGELOG.md) · [Capability audit](docs/capability_audit.md) · [Research drawing library](docs/knowledge/README.md) · [Design architecture and roadmap](docs/design_architecture.md)
 
 ## Design Philosophy | 设计理念
 
@@ -37,22 +37,23 @@ flowchart TD
     B --> C[FigureSpec JSON]
     C --> D[Pydantic validation + layout]
     D --> E[Python renderer]
-    E --> F[Windows COM]
+    E --> F[Windows COM / macOS AppleScript]
     F --> G[ExtendScript]
     G --> H[Adobe Illustrator: editable vectors and text]
     H --> I[AI document + PNG preview]
 ```
 
-The intermediate specification keeps automatic workflow placement in the layout engine. COM serves as the bridge to Illustrator; reusable JSX performs document operations.
+The intermediate specification keeps automatic workflow placement in the layout engine. A small cross-platform bridge forwards ExtendScript to Illustrator — COM (`DoJavaScript`) on Windows and AppleScript (`do javascript`) on macOS — and reusable JSX performs document operations.
 
 ## Requirements
 
-- Windows 10/11 with an interactive desktop session.
+- Windows 10/11 with an interactive desktop session, **or** macOS 12+ with a signed-in desktop session.
 - A licensed, locally installed Adobe Illustrator, with initial setup completed.
-- Python 3.9 or later, pywin32, Pydantic and Pillow.
+- Python 3.9 or later, Pydantic and Pillow. Windows additionally needs `pywin32`; macOS uses the built-in `osascript` and needs no extra bridge dependency.
+- On macOS, allow the controlling terminal/agent under **System Settings → Privacy & Security → Automation** to control Adobe Illustrator.
 - An AI agent capable of reading this Skill and running local Python commands, when using natural-language input.
 
-**Verified environment:** Illustrator 2022 (26.3.1), Python 3.9.13. Compatibility with Illustrator 2020 is a design target, not a tested guarantee. This project does not depend on Adobe's newer MCP integrations.
+**Verified environment:** Illustrator 2022 (26.3.1) with Python 3.9.13 on Windows; Illustrator 2027 (31.0) on macOS. Compatibility with Illustrator 2020 is a design target, not a tested guarantee. This project does not depend on Adobe's newer MCP integrations.
 
 ## Installation
 
@@ -67,6 +68,19 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
+### macOS source installation
+
+macOS needs no COM bridge dependency, only Python and Illustrator. On first use, approve the Automation prompt that lets your terminal (or agent host) control Adobe Illustrator.
+
+```bash
+git clone https://github.com/LY2260789/scientific-illustrator-agent.git
+cd scientific-illustrator-agent
+python3 -m venv .venv
+./.venv/bin/python -m pip install -r requirements.txt
+```
+
+The bridge finds the newest installed `Adobe Illustrator*.app` under `/Applications` or `~/Applications` (directly or inside a version folder such as `Adobe Illustrator 2027/Adobe Illustrator.app`) and addresses it by the stable bundle identifier `com.adobe.illustrator`. Override the choice with the `SCIENTIFIC_ILLUSTRATOR_APP` environment variable set to an `.app` path, a bundle identifier or an application name.
+
 ### Agent Skill
 
 The repository root contains [SKILL.md](SKILL.md) and its runtime resources. Install the **whole repository**, not only the Markdown file.
@@ -75,11 +89,11 @@ In Codex, ask:
 
 > Install the Skill from https://github.com/LY2260789/scientific-illustrator-agent, using the repository root as the skill directory.
 
-For manual installation, place the repository contents in `~/.codex/skills/scientific-illustrator-agent/`, then install the Python dependencies there. Other agents need a compatible Skill loader and permission to execute local commands. The package provides a CLI Skill with local COM execution.
+For manual installation, place the repository contents in `~/.codex/skills/scientific-illustrator-agent/`, then install the Python dependencies there. Other agents need a compatible Skill loader and permission to execute local commands. The package provides a CLI Skill that executes through local COM (Windows) or AppleScript (macOS).
 
 ## Quick start
 
-Run the following from the repository root using the virtual environment created above.
+Run the following from the repository root using the virtual environment created above. On macOS, use `./.venv/bin/python` in place of `.\`.venv\Scripts\python.exe` and forward slashes in paths.
 
 ### Check Illustrator
 
@@ -87,7 +101,7 @@ Run the following from the repository root using the virtual environment created
 .\.venv\Scripts\python.exe examples/hello_illustrator.py --connect-only
 ```
 
-Expected output includes the Illustrator version and `Illustrator connected successfully`. COM may launch Illustrator automatically; bringing its window to the foreground is not guaranteed.
+Expected output includes the Illustrator version and `Illustrator connected successfully`. The bridge may launch Illustrator automatically (COM `Dispatch` on Windows, AppleScript on macOS); bringing its window to the foreground is not guaranteed.
 
 ### Create a first document
 
@@ -173,10 +187,9 @@ textures are visual approximations. [Case and replay commands](examples/soc_grap
 The case also includes the original reference PNG at 3180 × 2184 pixels,
 copied byte-for-byte from the supplied source. [Download the original-resolution reference](examples/soc_graphical_abstract/reference.png?raw=true)
 
-### Execute generated commands through COM
+### Execute generated commands directly
 
-Native scene runs emit `commands.jsx`. From a Python session with pywin32,
-use the absolute path to the generated file.
+Native scene runs emit `commands.jsx`. On Windows, from a Python session with pywin32, use the absolute path to the generated file:
 
 ```python
 import win32com.client
@@ -185,9 +198,15 @@ app = win32com.client.Dispatch("Illustrator.Application")
 app.DoJavaScriptFile(r"C:\work\scientific-illustrator-agent\outputs\soc_swarm_01\commands.jsx")
 ```
 
-`DoJavaScriptFile` creates the editable artwork in a new document. The Python
-`swarm_draw.py` entry point also runs the desktop cursor animation and saves AI
-and PNG outputs. Short scripts can be submitted with `app.DoJavaScript(...)`.
+On macOS, submit the same file through AppleScript:
+
+```bash
+osascript -e 'tell application id "com.adobe.illustrator" to do javascript file (POSIX file "/work/scientific-illustrator-agent/outputs/soc_swarm_01/commands.jsx")'
+```
+
+Both create the editable artwork in a new document. The Python
+`swarm_draw.py` entry point also runs the desktop cursor animation (Windows) and saves AI
+and PNG outputs. Short scripts can be submitted with `app.DoJavaScript(...)` on Windows or `do javascript` on macOS.
 
 ## Outputs and document handling
 
@@ -214,17 +233,19 @@ and runtime logs are excluded from this repository.
 ```
 
 GitHub Actions runs the offline suite for pushes and pull requests on `main`
-using Python 3.9 and 3.12 on Windows. The suite covers the COM wrapper,
-specification validation, layout, SVG input validation, cursor planning,
-alignment, cancellation, 3D projection and occlusion. Illustrator integration
-tests are skipped in this workflow. [Windows offline workflow](.github/workflows/windows-offline.yml)
+using Python 3.9 and 3.12 on Windows, and Python 3.11 and 3.12 on macOS. The suite covers the
+cross-platform bridge, specification validation, layout, SVG input validation,
+cursor planning, alignment, cancellation, 3D projection and occlusion. Illustrator
+integration tests are skipped in these workflows, so they run without a licensed
+Illustrator. [Windows offline workflow](.github/workflows/windows-offline.yml) · [macOS offline workflow](.github/workflows/macos-offline.yml)
 
 ### Illustrator release checks
 
-Before tagging a release, confirm the Windows workflow is green for the release
-commit. Check out that same commit on an interactive Windows desktop with
-Illustrator, then run the full suite and the four-cursor smoke test. Choose a
-fresh output directory for the smoke test.
+Before tagging a release, confirm the Windows and macOS workflows are green for
+the release commit. Check out that same commit on an interactive Windows or macOS
+desktop with Illustrator, then run the full suite and the four-cursor smoke test.
+Choose a fresh output directory for the smoke test. On macOS the swarm draws
+head-lessly (the animated cursor overlay is Windows-only).
 
 ```powershell
 python examples/hello_illustrator.py --connect-only
@@ -241,7 +262,7 @@ hidden geometry and editable multiline text after reopening an AI file.
 
 ```text
 SKILL.md              Agent workflow and operational guidance
-src/illustrator/      COM bridge, JSX builder and drawing scripts
+src/illustrator/      Cross-platform bridge (COM/AppleScript), JSX builder and drawing scripts
 src/models/           FigureSpec validation
 src/layout/           2D layout, arrow geometry, projected solids and stacking
 src/renderer/         Document rendering and output verification
@@ -261,6 +282,9 @@ docs/                 Input modes, capability audit, roadmap and knowledge libra
 | Native application error / `0x80010105` | Preserve any open work, recover Illustrator, then run the connection check before attempting a new render. |
 | Missing characters | Choose an installed font that supports the required language; keep JSON and logs encoded as UTF-8. |
 | Save or export fails | Check the output directory, `.ai` extension and existing files; quote paths containing spaces. |
+| macOS: `Adobe Illustrator was not found` | Install Illustrator, or set `SCIENTIFIC_ILLUSTRATOR_APP` to its `.app` path, bundle identifier or application name. |
+| macOS: AppleScript error `-1743` | Allow your terminal/agent under System Settings → Privacy & Security → Automation → Adobe Illustrator, then retry. |
+| macOS: AppleScript error `-1712` / long pause | Illustrator is launching, busy or showing a modal dialog. Wait for it to become idle or dismiss the dialog; the bridge already suppresses most alerts. |
 
 A native crash occurred during early text-property experiments. The simplified renderer subsequently passed local integration checks, but the root cause was not established. The project remains experimental.
 
@@ -274,7 +298,7 @@ A native crash occurred during early text-property experiments. The simplified r
 
 ## Contributing
 
-Issues with minimal specifications and reproducible steps are welcome. Include Windows, Python and Illustrator versions, expected behavior and relevant error messages. Remove confidential research content and credentials before sharing logs or reference files.
+Issues with minimal specifications and reproducible steps are welcome. Include operating system, Python and Illustrator versions, expected behavior and relevant error messages. Remove confidential research content and credentials before sharing logs or reference files.
 
 No open-source license has been selected yet. Public repository visibility does not itself grant a license to redistribute or commercially reuse the code.
 

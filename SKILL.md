@@ -1,17 +1,17 @@
 ---
 name: scientific-illustrator-agent
-description: Create editable scientific diagrams in desktop Adobe Illustrator through Python and Windows COM. Use for reference reconstruction, projected 3D solids and arrows, native multiline labels, or optional multi-cursor drawing on Windows.
+description: Create editable scientific diagrams in desktop Adobe Illustrator through Python on Windows (COM) or macOS (AppleScript). Use for reference reconstruction, projected 3D solids and arrows, native multiline labels, or optional multi-cursor drawing on Windows.
 ---
 
 # Scientific Illustrator Agent
 
-Development build based on 0.4.0. Resolve relative paths against this skill directory. Native rendering uses the bundled Python CLI and a locally installed Illustrator on Windows. Desktop validation uses Illustrator 2022.
+Development build based on 0.4.0. Resolve relative paths against this skill directory. Native rendering uses the bundled Python CLI and a locally installed Illustrator on Windows or macOS. The bridge selects Windows COM or macOS AppleScript (`osascript`) automatically and discovers the installed Illustrator version at runtime. Desktop validation uses Illustrator 2022 on Windows and Illustrator 2027 on macOS.
 
 ## Prepare
 
-Use an available Windows Python 3.9+ with pywin32, Pydantic and Pillow. If dependencies are missing, create a local virtual environment and install `requirements.txt`; do not replace the user's global Python packages. See `README.md` for installation and COM troubleshooting.
+Use an available Python 3.9+ with Pydantic and Pillow. Windows also needs pywin32; macOS uses the built-in `osascript` and needs no extra bridge dependency. If dependencies are missing, create a local virtual environment and install `requirements.txt`; do not replace the user's global Python packages. See `README.md` for installation, macOS Automation permission and COM troubleshooting. On macOS use `python3` (or `./.venv/bin/python`) and forward slashes in paths.
 
-Run `python "<skill-directory>/examples/hello_illustrator.py" --connect-only` to check Illustrator. COM Dispatch can start Illustrator automatically. This does not guarantee the window is foreground. Never terminate Illustrator or repeatedly retry a failed mutation.
+Run `python "<skill-directory>/examples/hello_illustrator.py" --connect-only` to check Illustrator. The bridge can start Illustrator automatically (COM `Dispatch` on Windows, AppleScript on macOS). This does not guarantee the window is foreground. Never terminate Illustrator or repeatedly retry a failed mutation.
 
 ## Overlapping objects and projected 3D references
 
@@ -61,7 +61,7 @@ The CLI supports basic nodes, text and arrows, AI saving and PNG export. It does
 
 ## Sequential element construction（逐元素叠加）
 
-Use `examples/progressive_svg.py` for an existing vector SVG, including detailed vector artwork. This is an additional SVG entry point, not automatic bitmap tracing. It starts Illustrator through COM, opens a temporary SVG source, then copies actual graphical groups into a fresh destination document in order. It closes only the temporary source. No selection-dependent operation or raster reveal is used.
+Use `examples/progressive_svg.py` for an existing vector SVG, including detailed vector artwork. This is an additional SVG entry point, not automatic bitmap tracing. It starts Illustrator through the local bridge (COM on Windows, AppleScript on macOS), opens a temporary SVG source, then copies actual graphical groups into a fresh destination document in order. It closes only the temporary source. No selection-dependent operation or raster reveal is used.
 
 Always produce `progressive.ai` and `final.png`. Choose the mode from the user's intent:
 
@@ -94,8 +94,9 @@ python examples/swarm_draw.py --scene-json examples/soc_graphical_abstract/scene
 ```
 
 The optional mode accepts native primitive scenes and the existing SVG subset.
-One COM worker creates real vector objects in spatial waves while a local Tk
-overlay animates their presentation cursors. Describe the cursor count and COM
+One drawing worker creates real vector objects in spatial waves; on Windows a
+local Tk overlay animates their presentation cursors, while macOS draws the same
+editable scene head-lessly without the cursors. Describe the cursor count and
 execution accurately when discussing agents or concurrency. The scene and JSX
 renderer are cached once, followed by small index-only drawing commands.
 
@@ -108,8 +109,9 @@ For an adjustable Stroke-panel arrow, use a supported bundled style with
 `arrow_backend: "native"`. See `docs/swarm_demo.md` for dimensions, fallback
 behavior and the desktop regression command.
 
-Alignment is automatic on supported Windows Illustrator canvases. Keep the
+Alignment is automatic on supported Windows Illustrator canvases. On macOS the
+swarm draws head-lessly without the overlay or screen alignment. Keep the
 view fixed while drawing. `--manual-align` provides drag calibration, and Esc
-cancels between waves. Each run needs a fresh output directory. Inspect
+cancels between waves (Windows). Each run needs a fresh output directory. Inspect
 `final.png` and the verified object/text counts in `process.json`, then deliver
-`swarm.ai`. Native scene mode also emits `commands.jsx` for direct COM replay.
+`swarm.ai`. Native scene mode also emits `commands.jsx` for direct COM/AppleScript replay.
