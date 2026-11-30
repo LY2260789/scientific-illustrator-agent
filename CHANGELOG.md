@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added native macOS support: the bridge now selects Windows COM or macOS AppleScript (`osascript` + `do javascript`) from `sys.platform`, discovers the installed Illustrator bundle and version dynamically (no hard-coded version or localized name), and falls back to alert-suppressed document creation so scripting is not blocked by the New Document dialog. The whole renderer, FigureSpec, Artwork, sequential-SVG and swarm drawing paths run on macOS; the multi-cursor overlay remains Windows-only and draws head-lessly on macOS. Added macOS offline CI and `tests/test_macos_bridge.py`.
 - Added declared semantic outlines to the shared SVG import workflow. Geometry checks remove confirmed trace edges, report retained candidates, and verify single editable Illustrator paths before saving. Artwork QA now checks basic shape topology and explicit path anchors.
 - Added Windows offline CI for Python 3.9 and 3.12. Documented the interactive Illustrator checks required before tagging a release.
 - Clarified the initial 62-test capability audit and the 63-test v0.4.0 release verification.
