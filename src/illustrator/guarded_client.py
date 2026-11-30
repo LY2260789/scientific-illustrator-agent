@@ -6,6 +6,11 @@ import sys
 
 from illustrator.com_client import IllustratorClient, IllustratorError
 
+#: Per-call AppleScript timeout inside the guarded worker. Kept below the 60s
+#: parent timeout so a slow call fails cleanly (IllustratorError) instead of the
+#: parent killing the worker mid-AppleEvent, which can wedge a shared Illustrator.
+GUARDED_APPLE_TIMEOUT = 45
+
 
 def _check_window():
     if sys.platform != 'win32':
@@ -26,7 +31,7 @@ def _check_window():
 def _serve(channel):
     try:
         _check_window()
-        with IllustratorClient() as client:
+        with IllustratorClient(apple_timeout=GUARDED_APPLE_TIMEOUT) as client:
             channel.send((True, client.get_version()))
             while True:
                 method, args, kwargs = channel.recv()
